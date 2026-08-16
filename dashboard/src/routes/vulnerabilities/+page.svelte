@@ -12,6 +12,9 @@
 		line_end: number;
 		message: string;
 		created_at: string;
+		tool_name?: string;
+		scan_type?: string;
+		project_path?: string;
 	}
 
 	interface Scan {
@@ -31,8 +34,10 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let filterSeverity = $state('all');
+	let filterScanId = $state<string>('all');
+	let filterTool = $state<string>('all');
 	let searchQuery = $state('');
-	let selectedRepo = $state<string>('all');
+	let viewMode = $state<'list' | 'grouped'>('grouped');
 	let scans = $state<Scan[]>([]);
 
 	// Active Finding for Slide-over Details Drawer
@@ -60,6 +65,9 @@
 					.then(d => (d.findings || []).map((f: any) => ({
 						id: f.id || Math.random(),
 						scan_id: s.id,
+						tool_name: s.tool_name,
+						scan_type: s.scan_type,
+						project_path: s.project_path,
 						rule_id: f.rule_id || 'Unknown',
 						severity: (f.severity || 'medium').toLowerCase(),
 						file_path: f.file_path || '',
@@ -78,21 +86,43 @@
 		}
 	}
 
-	function getRepoName(scan: Scan): string {
-		const clean = scan.project_path.replace('https://github.com/', '').replace('git@github.com:', '');
-		return clean.replace(/\.git$/, '') || scan.project_path;
+	function getRepoName(path: string): string {
+		const clean = path.replace('https://github.com/', '').replace('git@github.com:', '');
+		return clean.replace(/\.git$/, '') || path;
 	}
 
 	let filteredFindings = $derived(
 		findings.filter(f => {
 			if (filterSeverity !== 'all' && f.severity !== filterSeverity) return false;
+			if (filterScanId !== 'all' && String(f.scan_id) !== filterScanId) return false;
+			if (filterTool !== 'all' && f.tool_name !== filterTool) return false;
 			if (searchQuery) {
 				const q = searchQuery.toLowerCase();
-				return f.rule_id.toLowerCase().includes(q) || f.message.toLowerCase().includes(q) || f.file_path.toLowerCase().includes(q);
+				return f.rule_id.toLowerCase().includes(q) || 
+					f.message.toLowerCase().includes(q) || 
+					f.file_path.toLowerCase().includes(q) ||
+					(f.tool_name || '').toLowerCase().includes(q);
 			}
 			return true;
 		})
 	);
+
+	// Group findings by Scan Test Session
+	let groupedByScan = $derived(() => {
+		const map = new Map<number, { scan: Scan | undefined; items: Finding[] }>();
+		for (const f of filteredFindings) {
+			if (!map.has(f.scan_id)) {
+				const sc = scans.find(s => s.id === f.scan_id);
+				map.set(f.scan_id, { scan: sc, items: [] });
+			}
+			map.get(f.scan_id)!.items.push(f);
+		}
+		return Array.from(map.entries()).map(([scanId, data]) => ({
+			scanId,
+			scan: data.scan,
+			findings: data.items
+		}));
+	});
 
 	let stats = $derived({
 		total: findings.length,
@@ -100,7 +130,7 @@
 		high: findings.filter(f => f.severity === 'high').length,
 		medium: findings.filter(f => f.severity === 'medium').length,
 		low: findings.filter(f => f.severity === 'low').length,
-		repos: Array.from(new Set(scans.map(s => getRepoName(s))))
+		tools: Array.from(new Set(findings.map(f => f.tool_name).filter(Boolean)))
 	});
 
 	// Remediation Guide Generation
@@ -177,9 +207,19 @@
 		<div>
 			<div class="meta-label">SECURITY & HARDENING</div>
 			<h1 class="page-title">Vulnerability Matrix</h1>
-			<p class="page-subtitle">Granular security defects, CVEs, and compliance violations discovered across repositories.</p>
+			<p class="page-subtitle">Security findings mapped directly to each test session and scanning engine.</p>
 		</div>
 		<div class="header-actions">
+			<!-- View Mode Toggle -->
+			<div class="segmented-control" style="margin-right: 0.75rem;">
+				<button class="segment-btn" class:active={viewMode === 'grouped'} onclick={() => viewMode = 'grouped'}>
+					By Test Session
+				</button>
+				<button class="segment-btn" class:active={viewMode === 'list'} onclick={() => viewMode = 'list'}>
+					All Findings
+				</button>
+			</div>
+
 			<button class="btn-secondary-glass" onclick={fetchData}>
 				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
 				Refresh
@@ -230,13 +270,29 @@
 		</button>
 	</div>
 
-	<!-- Search & Filter Toolbar -->
-	<div class="search-bar-wrap">
-		<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-		<input type="text" bind:value={searchQuery} placeholder="Filter CVEs, rules, file paths, or packages (e.g. CVE-2026, golang, XSS)..." />
+	<!-- Filter Controls & Engine Pill Selector -->
+	<div class="filters-toolbar">
+		<div class="search-bar-wrap">
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+			<input type="text" bind:value={searchQuery} placeholder="Filter by rule, package, CVE, or file (e.g. semgrep, trivy, CVE-2026)..." />
+		</div>
+
+		<!-- Engine Quick Filter Pills -->
+		<div class="engine-pills">
+			<button class="pill-toggle" class:active={filterTool === 'all'} onclick={() => filterTool = 'all'}>
+				<span class="pill-dot"></span>
+				All Engines
+			</button>
+			{#each stats.tools as tool}
+				<button class="pill-toggle" class:active={filterTool === tool} onclick={() => filterTool = tool || 'all'}>
+					<span class="pill-dot"></span>
+					{tool?.toUpperCase()}
+				</button>
+			{/each}
+		</div>
 	</div>
 
-	<!-- Finding Cards List -->
+	<!-- Content Area -->
 	{#if loading}
 		<div class="empty-state-box">
 			<span class="spinner"></span>
@@ -247,17 +303,78 @@
 			<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--text-muted);"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
 			<p>No security findings matching the selected filter.</p>
 		</div>
+	{:else if viewMode === 'grouped'}
+		<!-- Grouped View: Grouped by Scan Session -->
+		<div class="scan-groups-container">
+			{#each groupedByScan() as group}
+				<div class="scan-group-card">
+					<!-- Scan Session Meta Header -->
+					<div class="scan-group-header">
+						<div class="scan-group-left">
+							<div class="tool-engine-badge {group.scan?.tool_name}">
+								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+								<span>{group.scan?.tool_name?.toUpperCase() || 'SCANNER'}</span>
+							</div>
+							<div class="scan-meta-info">
+								<span class="scan-target">{getRepoName(group.scan?.project_path || '')}</span>
+								<span class="scan-type-tag">Type: {group.scan?.scan_type?.toUpperCase()}</span>
+								<span class="scan-time">Test #{group.scanId} • {formatDateTime(group.scan?.started_at)}</span>
+							</div>
+						</div>
+						<div class="scan-group-right">
+							<span class="finding-badge-count">{group.findings.length} finding(s)</span>
+						</div>
+					</div>
+
+					<!-- Findings inside this Scan -->
+					<div class="scan-group-findings">
+						{#each group.findings as finding}
+							<div class="finding-card sev-{finding.severity}" onclick={() => activeFinding = finding}>
+								<div class="stripe sev-bg-{finding.severity}"></div>
+								<div class="finding-content">
+									<div class="finding-top">
+										<div class="title-group">
+											<span class="sev-pill {finding.severity}">{finding.severity.toUpperCase()}</span>
+											<h3 class="finding-rule">{finding.rule_id}</h3>
+										</div>
+										<div class="action-buttons">
+											<button class="btn-micro" onclick={(e) => { e.stopPropagation(); openRemediationGuide(finding); }} title="Generate Remediation Code Diff">
+												<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+												Fix Diff
+											</button>
+											<button class="btn-micro-icon" onclick={(e) => { e.stopPropagation(); exportFindingJSON(finding); }} title="Export Finding JSON">
+												<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+											</button>
+										</div>
+									</div>
+
+									<p class="finding-msg">{finding.message}</p>
+
+									<div class="finding-bottom">
+										<div class="file-tag">
+											<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+											<span>{finding.file_path || 'Repository root'}:{finding.line_start || 1}</span>
+										</div>
+									</div>
+								</div>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/each}
+		</div>
 	{:else}
+		<!-- Flat List View -->
 		<div class="findings-list">
 			{#each filteredFindings as finding}
 				<div class="finding-card sev-{finding.severity}" onclick={() => activeFinding = finding}>
-					<!-- Left Severity Stripe -->
 					<div class="stripe sev-bg-{finding.severity}"></div>
 
 					<div class="finding-content">
 						<div class="finding-top">
 							<div class="title-group">
 								<span class="sev-pill {finding.severity}">{finding.severity.toUpperCase()}</span>
+								<span class="engine-tag">{finding.tool_name?.toUpperCase()}</span>
 								<h3 class="finding-rule">{finding.rule_id}</h3>
 							</div>
 							<div class="action-buttons">
@@ -278,7 +395,7 @@
 								<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
 								<span>{finding.file_path || 'Repository root'}:{finding.line_start || 1}</span>
 							</div>
-							<span class="finding-date">{formatDateTime(finding.created_at)}</span>
+							<span class="finding-date">Test #{finding.scan_id} • {formatDateTime(finding.created_at)}</span>
 						</div>
 					</div>
 				</div>
@@ -293,13 +410,25 @@
 		<div class="slideover-panel" onclick={(e) => e.stopPropagation()}>
 			<div class="drawer-header">
 				<div>
-					<span class="sev-pill {activeFinding.severity}">{activeFinding.severity.toUpperCase()}</span>
+					<div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
+						<span class="sev-pill {activeFinding.severity}">{activeFinding.severity.toUpperCase()}</span>
+						<span class="engine-tag">{activeFinding.tool_name?.toUpperCase()} • Test #{activeFinding.scan_id}</span>
+					</div>
 					<h2 class="drawer-title">{activeFinding.rule_id}</h2>
 				</div>
 				<button class="btn-secondary-glass" onclick={() => activeFinding = null}>✕</button>
 			</div>
 
 			<div class="drawer-body">
+				<div class="detail-section">
+					<div class="section-lbl">TEST SESSION DETAILS</div>
+					<div class="code-box font-mono">
+						Engine: {activeFinding.tool_name?.toUpperCase()} ({activeFinding.scan_type})<br/>
+						Target: {activeFinding.project_path}<br/>
+						Test ID: #{activeFinding.scan_id}
+					</div>
+				</div>
+
 				<div class="detail-section">
 					<div class="section-lbl">FILE LOCATION</div>
 					<div class="code-box font-mono">{activeFinding.file_path}:{activeFinding.line_start || 1}</div>
@@ -364,6 +493,11 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: flex-end;
+	}
+
+	.header-actions {
+		display: flex;
+		align-items: center;
 	}
 
 	.meta-label {
@@ -453,7 +587,19 @@
 	.sev-dot.med { background: #FACC15; box-shadow: 0 0 8px #FACC15; }
 	.sev-dot.low { background: #3B82F6; box-shadow: 0 0 8px #3B82F6; }
 
-	/* Search Bar */
+	/* Filter Toolbar */
+	.filters-toolbar {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.engine-pills {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
 	.search-bar-wrap {
 		position: relative;
 		display: flex;
@@ -472,6 +618,102 @@
 		padding-left: 3rem;
 		font-size: 0.88rem;
 		font-weight: 350;
+	}
+
+	/* Grouped View Style */
+	.scan-groups-container {
+		display: flex;
+		flex-direction: column;
+		gap: 1.75rem;
+	}
+
+	.scan-group-card {
+		background: rgba(17, 24, 39, 0.25);
+		border: 1px solid rgba(255, 255, 255, 0.06);
+		border-radius: 14px;
+		padding: 1.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.scan-group-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+		padding-bottom: 1rem;
+	}
+
+	.scan-group-left {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+
+	.tool-engine-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		background: rgba(59, 130, 246, 0.15);
+		color: #60A5FA;
+		border: 1px solid rgba(59, 130, 246, 0.3);
+		padding: 0.35rem 0.75rem;
+		border-radius: 8px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+	}
+
+	.tool-engine-badge.semgrep {
+		background: rgba(16, 185, 129, 0.15);
+		color: #34D399;
+		border-color: rgba(16, 185, 129, 0.3);
+	}
+
+	.tool-engine-badge.trivy {
+		background: rgba(249, 115, 22, 0.15);
+		color: #FB923C;
+		border-color: rgba(249, 115, 22, 0.3);
+	}
+
+	.scan-meta-info {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		font-size: 0.82rem;
+	}
+
+	.scan-target {
+		color: #F1F5F9;
+		font-weight: 500;
+	}
+
+	.scan-type-tag {
+		background: rgba(255, 255, 255, 0.05);
+		color: #94A3B8;
+		padding: 2px 8px;
+		border-radius: 4px;
+		font-size: 0.72rem;
+	}
+
+	.scan-time {
+		color: #64748B;
+	}
+
+	.finding-badge-count {
+		background: rgba(255, 255, 255, 0.06);
+		color: #CBD5E1;
+		font-size: 0.75rem;
+		font-weight: 500;
+		padding: 3px 10px;
+		border-radius: 999px;
+	}
+
+	.scan-group-findings {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
 	}
 
 	/* Finding Modular Cards */
@@ -531,7 +773,7 @@
 	.title-group {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
+		gap: 0.65rem;
 	}
 
 	.sev-pill {
@@ -546,6 +788,15 @@
 	.sev-pill.high { background: rgba(249, 115, 22, 0.15); color: #FDBA74; border: 1px solid rgba(249, 115, 22, 0.3); }
 	.sev-pill.medium { background: rgba(250, 204, 21, 0.15); color: #FDE047; border: 1px solid rgba(250, 204, 21, 0.3); }
 	.sev-pill.low { background: rgba(59, 130, 246, 0.15); color: #93C5FD; border: 1px solid rgba(59, 130, 246, 0.3); }
+
+	.engine-tag {
+		background: rgba(255, 255, 255, 0.06);
+		color: #94A3B8;
+		font-size: 0.7rem;
+		padding: 2px 6px;
+		border-radius: 4px;
+		font-weight: 500;
+	}
 
 	.finding-rule {
 		font-size: 0.95rem;
