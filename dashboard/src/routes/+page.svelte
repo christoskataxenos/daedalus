@@ -96,7 +96,8 @@
 				}
 				successMsg = `Scan finished across ${selectedScanners.length} engines. Identified ${totalFindings} findings.`;
 			} else if (targetType === 'live') {
-				const [seoRes, dastRes] = await Promise.all([
+				// Launch DAST & initiate SEO crawl
+				const [seoStartRes, dastRes] = await Promise.all([
 					fetch('/api/v1/scan', {
 						method: 'POST',
 						headers: { 'Content-Type': 'application/json' },
@@ -109,8 +110,27 @@
 					})
 				]);
 
-				const seoData = seoRes.ok ? await seoRes.json() : null;
 				const dastData = dastRes.ok ? await dastRes.json() : null;
+				let seoData = null;
+
+				if (seoStartRes.ok) {
+					const startJson = await seoStartRes.json();
+					const scanId = startJson.id;
+					if (scanId) {
+						// Poll until SEO scan completes
+						for (let i = 0; i < 30; i++) {
+							await new Promise(r => setTimeout(r, 1000));
+							const pollRes = await fetch(`/api/v1/scan/${scanId}`);
+							if (pollRes.ok) {
+								const detail = await pollRes.json();
+								if (detail.scan && detail.scan.status !== 'running') {
+									seoData = detail.scan;
+									break;
+								}
+							}
+						}
+					}
+				}
 
 				liveAuditResult = {
 					seo: seoData,
@@ -243,7 +263,7 @@
 						<div style="display: flex; align-items: center; gap: 1.25rem;">
 							<!-- Big Grade Display with Ring Progress -->
 							<div style="width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; color: {getScoreColor(liveAuditResult.dast.score)}; background: rgba(255, 255, 255, 0.03); border: 2px solid {getScoreColor(liveAuditResult.dast.score)}; box-shadow: 0 0 16px -4px {getScoreColor(liveAuditResult.dast.score)};">
-								{liveAuditResult.dast.grade || 'A'}
+								{liveAuditResult.dast.grade || 'C'}
 							</div>
 							<div>
 								<div style="font-size: 0.95rem; font-weight: 600; color: var(--text-bright);">Security & Headers</div>
@@ -251,8 +271,8 @@
 							</div>
 						</div>
 						<div style="display: flex; gap: 6px;">
-							<span class="status-badge pass">{liveAuditResult.dast.summary?.passed || 0} pass</span>
-							<span class="status-badge fail">{liveAuditResult.dast.summary?.failed || 0} fail</span>
+							<span class="status-badge pass">{liveAuditResult.dast.passed_count ?? liveAuditResult.dast.summary?.passed ?? 0} pass</span>
+							<span class="status-badge fail">{liveAuditResult.dast.failed_count ?? liveAuditResult.dast.summary?.failed ?? 0} fail</span>
 						</div>
 					</div>
 				{/if}
@@ -261,12 +281,12 @@
 				{#if liveAuditResult.seo}
 					<div class="glass-card" style="display: flex; align-items: center; justify-content: space-between;">
 						<div style="display: flex; align-items: center; gap: 1.25rem;">
-							<div style="width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; color: {getScoreColor(liveAuditResult.seo.score)}; background: rgba(255, 255, 255, 0.03); border: 2px solid {getScoreColor(liveAuditResult.seo.score)}; box-shadow: 0 0 16px -4px {getScoreColor(liveAuditResult.seo.score)};">
-								{liveAuditResult.seo.grade || 'A'}
+							<div style="width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; color: {getScoreColor(liveAuditResult.seo.score || 0)}; background: rgba(255, 255, 255, 0.03); border: 2px solid {getScoreColor(liveAuditResult.seo.score || 0)}; box-shadow: 0 0 16px -4px {getScoreColor(liveAuditResult.seo.score || 0)};">
+								{liveAuditResult.seo.grade || (liveAuditResult.seo.score >= 90 ? 'A' : liveAuditResult.seo.score >= 75 ? 'B' : 'C')}
 							</div>
 							<div>
 								<div style="font-size: 0.95rem; font-weight: 600; color: var(--text-bright);">Web Architecture & SEO</div>
-								<div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Score: {liveAuditResult.seo.score}/100</div>
+								<div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Score: {Math.round(liveAuditResult.seo.score || 0)}/100</div>
 							</div>
 						</div>
 						<div style="display: flex; gap: 6px;">
