@@ -5,13 +5,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GitHub Project](https://img.shields.io/badge/GitHub%20Project-Daedalus%20Ecosystem-blue?style=flat&logo=github)](https://github.com/users/christoskataxenos/projects/3/views/1?layout_template=board)
 
-**Daedalus** is the unified open-source platform that bridges **Technical SEO Intelligence** and **Automated Cyber Defense & Compliance** into a single, high-performance cockpit dashboard. Named after the mythical Greek master craftsman and architect of the Labyrinth, Daedalus serves as the central hub orchestrating specialized sub-engines to audit, protect, and optimize modern web infrastructures.
+Daedalus is the unified open-source platform that bridges Technical SEO Intelligence and Automated Cyber Defense & Compliance into a single, high-performance cockpit dashboard. Named after the mythical Greek master craftsman and architect of the Labyrinth, Daedalus serves as the central hub orchestrating specialized sub-engines to audit, protect, and optimize modern web infrastructures.
 
 ---
 
-## 🧭 The Daedalus Ecosystem
+## The Daedalus Ecosystem
 
-Daedalus is designed around a modular multi-repo architecture. All roadmap initiatives, issues, and milestones are tracked collaboratively on the centralized [**Daedalus Ecosystem Project Board**](https://github.com/users/christoskataxenos/projects/3/views/1?layout_template=board).
+Daedalus is designed around a modular multi-repo architecture. All roadmap initiatives, issues, and milestones are tracked collaboratively on the centralized [Daedalus Ecosystem Project Board](https://github.com/users/christoskataxenos/projects/3/views/1?layout_template=board).
 
 ```
                             ┌─────────────────────────────────────────┐
@@ -32,28 +32,28 @@ Daedalus is designed around a modular multi-repo architecture. All roadmap initi
 
 ### Core Subprojects
 
-* ⚖️ [**Dikastis (Δικαστής)**](https://github.com/christoskataxenos/dikastis) — The Cyber Defense Judge. Multi-scanner vulnerability aggregator (Checkov, Gitleaks, Semgrep, Trivy), ISO 27001 compliance scoring, passive HTTP web header audit, and zero-knowledge local key vault.
-* 🕷️ [**Arachne (Αράχνη)**](https://github.com/christoskataxenos/arachne) — The Web Crawler. Deep SEO crawler, headless Chrome (Rod) JavaScript rendering, 12+ on-page/technical SEO checks, competitor side-by-side analysis, and streaming AI recommendations.
+* [Dikastis (Δικαστής)](https://github.com/christoskataxenos/dikastis): The Cyber Defense Judge. Multi-scanner vulnerability aggregator (Checkov, Gitleaks, Semgrep, Trivy), ISO 27001 compliance scoring, passive HTTP web header audit, and zero-knowledge local key vault.
+* [Arachne (Αράχνη)](https://github.com/christoskataxenos/arachne): The Web Crawler. Deep SEO crawler, headless Chrome (Rod) JavaScript rendering, 12+ on-page/technical SEO checks, competitor side-by-side analysis, and streaming AI recommendations.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-* **Unified Cockpit Dashboard**: Single-pane-of-glass UI powered by SvelteKit and Go `embed.FS` for zero-configuration, single-binary deployments.
-* **Deep Technical SEO Auditing**: Comprehensive website crawl, broken link detection, structured data validation (Open Graph, Twitter, JSON-LD), and real-time health grading ($A^+$ to $F$).
-* **Automated Security & Compliance Radar**: Aggregated static analysis (SAST, SCA, Secrets, IaC) mapped directly to ISO/IEC 27001:2022 security controls.
-* **Live Web Endpoint Radar**: Passive security header inspection (CSP, HSTS, X-Frame-Options), TLS cipher strength testing, and one-click hardened Nginx/Apache configuration generators.
-* **AI Remediation & Mentor Engine**: Real-time Server-Sent Events (SSE) streaming suggestions for both code vulnerability fixes and SEO copy optimization via local Ollama or NVIDIA NIM.
-* **Historical Snapshots & Diffing**: Pure Go SQLite storage engine tracking audit posture and SEO metric progression over time.
+* Unified Cockpit Dashboard: Single-pane-of-glass UI powered by SvelteKit and Go `embed.FS` for zero-configuration, single-binary deployments.
+* Deep Technical SEO Auditing: Comprehensive website crawl, broken link detection, structured data validation (Open Graph, Twitter, JSON-LD), and real-time health grading (A+ to F).
+* Automated Security & Compliance Radar: Aggregated static analysis (SAST, SCA, Secrets, IaC) mapped directly to ISO/IEC 27001:2022 security controls.
+* Live Web Endpoint Radar: Passive security header inspection (CSP, HSTS, X-Frame-Options), TLS cipher strength testing, and one-click hardened Nginx/Apache configuration generators.
+* AI Remediation & Mentor Engine: Real-time Server-Sent Events (SSE) streaming suggestions for both code vulnerability fixes and SEO copy optimization via local Ollama or NVIDIA NIM.
+* Historical Snapshots & Diffing: Pure Go SQLite storage engine tracking audit posture and SEO metric progression over time.
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
-* **Go**: 1.21 or higher
-* **Node.js**: 18+ & npm (for building the static dashboard)
+* Go: 1.21 or higher
+* Node.js: 18+ & npm (for building the static dashboard)
 
 ### 1. Clone & Build
 
@@ -78,23 +78,23 @@ go build -o daedalus ./cmd/main.go
 ./daedalus --port 8090
 ```
 
-Access the unified dashboard at **`http://localhost:8090`**.
+Access the unified dashboard at `http://localhost:8090`.
 
 ---
 
-## 🛠️ Architecture & Tech Stack
+## Architecture & Tech Stack
 
 | Layer | Technologies | Purpose |
 | :--- | :--- | :--- |
-| **Backend Core** | Go (`net/http`, pure-Go SQLite) | High-concurrency orchestration, API routing, scan persistence |
-| **Frontend UI** | SvelteKit 2 + Svelte 5 + Tailwind CSS | Responsive, real-time reactive dashboard |
-| **SEO Subsystem** | Colly v2, goquery, Rod CDP | Deep page crawling & headless JavaScript rendering |
-| **Security Subsystem** | Dikastis Engine, TLS Analyzer | Multi-scanner parsing, passive web auditing, compliance scorecards |
-| **AI Intelligence** | Ollama (Local Air-Gapped) / NVIDIA NIM | Streaming remediation plans and actionable fix suggestions |
+| Backend Core | Go (`net/http`, pure-Go SQLite) | High-concurrency orchestration, API routing, scan persistence |
+| Frontend UI | SvelteKit 2 + Svelte 5 + Tailwind CSS | Responsive, real-time reactive dashboard |
+| SEO Subsystem | Colly v2, goquery, Rod CDP | Deep page crawling & headless JavaScript rendering |
+| Security Subsystem | Dikastis Engine, TLS Analyzer | Multi-scanner parsing, passive web auditing, compliance scorecards |
+| AI Intelligence | Ollama (Local Air-Gapped) / NVIDIA NIM | Streaming remediation plans and actionable fix suggestions |
 
 ---
 
-## 📡 REST API Reference
+## REST API Reference
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
@@ -108,17 +108,17 @@ Access the unified dashboard at **`http://localhost:8090`**.
 
 ---
 
-## 🤝 Ecosystem Roadmap & Contributions
+## Ecosystem Roadmap & Contributions
 
-All development tasks, feature requests, and issue tracking across **Daedalus**, **Dikastis**, and **Arachne** are organized in the central GitHub Project:
+All development tasks, feature requests, and issue tracking across Daedalus, Dikastis, and Arachne are organized in the central GitHub Project:
 
-🎯 **[View the Daedalus Ecosystem Kanban Board](https://github.com/users/christoskataxenos/projects/3/views/1?layout_template=board)**
+[View the Daedalus Ecosystem Kanban Board](https://github.com/users/christoskataxenos/projects/3/views/1?layout_template=board)
 
-Contributions, issues, and feature requests are welcome! Feel free to open an issue or pull request in any of the ecosystem repositories.
+Contributions, issues, and feature requests are welcome. Feel free to open an issue or pull request in any of the ecosystem repositories.
 
 ---
 
-## 📜 License
+## License
 
-This project is licensed under the terms of the **[MIT License](LICENSE)**.  
+This project is licensed under the terms of the [MIT License](LICENSE).  
 Copyright (c) 2026 Christos Kataxenos.
