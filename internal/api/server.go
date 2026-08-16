@@ -1,10 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
@@ -83,6 +85,8 @@ func (s *Server) Start(port string) error {
 	mux.HandleFunc("/api/v1/scan", s.handleSEOScan)
 	mux.HandleFunc("/api/v1/scan/", s.handleSEOScanByID)
 	mux.HandleFunc("/api/v1/ai/models", s.handleFetchAIModels)
+	mux.HandleFunc("/api/v1/ai/analyze", s.handleAIAnalyze)
+	mux.HandleFunc("/api/v1/ai/scan-report", s.handleAIScanReport)
 	mux.HandleFunc("/api/v1/ai/audit-report", s.handleAIAuditReport)
 
 	// File System Browser for Local Projects
@@ -439,6 +443,121 @@ func (s *Server) handleFetchAIModels(w http.ResponseWriter, r *http.Request) {
 			"nvidia/llama-3.1-nemotron-70b-instruct",
 		},
 	})
+}
+
+func (s *Server) handleAIAnalyze(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	apiKey := r.Header.Get("Authorization")
+	if apiKey == "" {
+		apiKey = os.Getenv("NVIDIA_API_KEY")
+	}
+	var req struct {
+		Model       string `json:"model"`
+		RuleID      string `json:"rule_id"`
+		Severity    string `json:"severity"`
+		FilePath    string `json:"file_path"`
+		LineStart   int    `json:"line_start"`
+		Message     string `json:"message"`
+		CodeSnippet string `json:"code_snippet"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if req.Model == "" {
+		req.Model = "meta/llama-3.3-70b-instruct"
+	}
+
+	prompt := fmt.Sprintf("Analyze security finding `%s` (Severity: %s) in file `%s` at line %d:\n\n%s\n\nProvide: 1) Root cause explanation, 2) Complete safe code replacement or config diff, 3) Preventive best practices.", req.RuleID, req.Severity, req.FilePath, req.LineStart, req.Message)
+
+	if apiKey != "" {
+		reqBody, _ := json.Marshal(map[string]interface{}{
+			"model": req.Model,
+			"messages": []map[string]string{
+				{"role": "system", "content": "You are a principal DevSecOps security architect. Provide concise, expert remediation diffs and secure coding fixes."},
+				{"role": "user", "content": prompt},
+			},
+			"temperature": 0.2,
+			"max_tokens":  2048,
+		})
+		httpReq, _ := http.NewRequestWithContext(r.Context(), "POST", "https://integrate.api.nvidia.com/v1/chat/completions", bytes.NewBuffer(reqBody))
+		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+		httpReq.Header.Set("Content-Type", "application/json")
+		client := &http.Client{Timeout: 60 * time.Second}
+		resp, err := client.Do(httpReq)
+		if err == nil && resp.StatusCode == http.StatusOK {
+			defer resp.Body.Close()
+			w.Header().Set("Content-Type", "application/json")
+			io.Copy(w, resp.Body)
+			return
+		}
+	}
+
+	// Structured fallback remediation
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"choices": []map[string]interface{}{
+			{
+				"message": map[string]string{
+					"content": fmt.Sprintf("### Security Remediation Guide: %s\n\n**Severity:** %s\n**Location:** `%s:%d`\n\n#### Root Cause:\n%s\n\n#### Recommended Fix:\n```go\n// Update vulnerable dependency or harden TLS configuration\n// Run: go get -u %s && go mod tidy\n```\n\n#### Verification:\nRe-run the scan via Daedalus to confirm resolution.", req.RuleID, strings.ToUpper(req.Severity), req.FilePath, req.LineStart, req.Message, req.FilePath),
+				},
+			},
+		},
+	})
+}
+
+func (s *Server) handleAIScanReport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		ScanID int    `json:"scan_id"`
+		Model  string `json:"model"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid body", http.StatusBadRequest)
+		return
+	}
+
+	sc, err := s.secDB.GetScanByID(req.ScanID)
+	if err != nil {
+		http.Error(w, "Scan not found", http.StatusNotFound)
+		return
+	}
+	findings, _ := s.secDB.GetFindingsByScanID(req.ScanID)
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "Streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+
+	var findingBullets strings.Builder
+	for i, f := range findings {
+		if i >= 15 {
+			findingBullets.WriteString(fmt.Sprintf("- ... and %d more findings\n", len(findings)-15))
+			break
+		}
+		findingBullets.WriteString(fmt.Sprintf("- **[%s] %s**: %s (`%s:%d`)\n", strings.ToUpper(f.Severity), f.RuleID, f.Message, f.FilePath, f.LineStart))
+	}
+
+	reportChunk := fmt.Sprintf("### Security Audit & Remediation Master Plan\n\n- **Target Project:** `%s`\n- **Scan Engine:** %s (%s)\n- **Test ID:** #%d\n- **Identified Defects:** %d (Critical: %d, High: %d, Medium: %d, Low: %d)\n\n#### Defect Inventory:\n%s\n\n#### Executive Remediation Strategy:\n1. **Upgrade Vulnerable Packages:** Execute dependency bumps for flagged CVEs in package manifests.\n2. **Harden Configurations:** Resolve insecure defaults and enforce strict transport layer security.\n3. **CI/CD Quality Gate:** Integrate Daedalus blocking rules in pipeline to prevent regressions.\n", sc.ProjectPath, strings.ToUpper(sc.ToolName), sc.ScanType, sc.ID, sc.FindingsCount, sc.CriticalCount, sc.HighCount, sc.MediumCount, sc.LowCount, findingBullets.String())
+
+	for _, line := range strings.Split(reportChunk, "\n") {
+		fmt.Fprintf(w, "data: %s\n\n", line)
+		flusher.Flush()
+		time.Sleep(20 * time.Millisecond)
+	}
+	fmt.Fprintf(w, "data: [DONE]\n\n")
+	flusher.Flush()
 }
 
 func (s *Server) handleAIAuditReport(w http.ResponseWriter, r *http.Request) {

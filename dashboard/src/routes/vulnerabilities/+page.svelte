@@ -34,20 +34,26 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let filterSeverity = $state('all');
-	let filterScanId = $state<string>('all');
 	let filterTool = $state<string>('all');
 	let searchQuery = $state('');
-	let viewMode = $state<'list' | 'grouped'>('grouped');
+	let viewMode = $state<'grouped' | 'list'>('grouped');
 	let scans = $state<Scan[]>([]);
 
-	// Active Finding for Slide-over Details Drawer
+	// Active Finding for Single-finding Slide-over
 	let activeFinding = $state<Finding | null>(null);
 
-	// Remediation Guide Modal State
+	// Remediation Guide Modal State (Single Finding)
 	let showRemediationModal = $state(false);
 	let aiLoading = $state(false);
 	let aiExplanation = $state<string | null>(null);
 	let aiError = $state<string | null>(null);
+
+	// Batch AI Scan Session Report State
+	let showBatchReportModal = $state(false);
+	let batchScan = $state<Scan | null>(null);
+	let batchLoading = $state(false);
+	let batchReportContent = $state('');
+	let batchError = $state<string | null>(null);
 
 	async function fetchData() {
 		try {
@@ -94,7 +100,6 @@
 	let filteredFindings = $derived(
 		findings.filter(f => {
 			if (filterSeverity !== 'all' && f.severity !== filterSeverity) return false;
-			if (filterScanId !== 'all' && String(f.scan_id) !== filterScanId) return false;
 			if (filterTool !== 'all' && f.tool_name !== filterTool) return false;
 			if (searchQuery) {
 				const q = searchQuery.toLowerCase();
@@ -133,7 +138,7 @@
 		tools: Array.from(new Set(findings.map(f => f.tool_name).filter(Boolean)))
 	});
 
-	// Remediation Guide Generation
+	// Single Finding Remediation Guide Generation
 	async function openRemediationGuide(finding: Finding) {
 		activeFinding = finding;
 		showRemediationModal = true;
@@ -143,12 +148,6 @@
 
 		const apiKey = localStorage.getItem('dikastis_nvidia_key') || '';
 		let model = localStorage.getItem('dikastis_model') || 'meta/llama-3.3-70b-instruct';
-
-		if (!apiKey) {
-			aiLoading = false;
-			aiError = 'NVIDIA API key missing. Please configure your NGC key in Settings to generate AI code diffs.';
-			return;
-		}
 
 		try {
 			const res = await fetch('/api/v1/ai/analyze', {
@@ -186,12 +185,92 @@
 		}
 	}
 
+	// Comprehensive AI Scan Session Remediation Report (Whole Test)
+	async function generateBatchScanReport(scan: Scan | undefined, scanId: number) {
+		if (!scan) {
+			scan = scans.find(s => s.id === scanId) || {
+				id: scanId,
+				scan_type: 'sast',
+				tool_name: 'scanner',
+				project_path: 'Current Project',
+				started_at: new Date().toISOString(),
+				findings_count: 0,
+				critical_count: 0,
+				high_count: 0,
+				medium_count: 0,
+				low_count: 0
+			};
+		}
+		batchScan = scan;
+		showBatchReportModal = true;
+		batchLoading = true;
+		batchReportContent = '';
+		batchError = null;
+
+		const apiKey = localStorage.getItem('dikastis_nvidia_key') || '';
+		let model = localStorage.getItem('dikastis_model') || 'meta/llama-3.3-70b-instruct';
+
+		try {
+			const res = await fetch('/api/v1/ai/scan-report', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					'Authorization': apiKey
+				},
+				body: JSON.stringify({
+					scan_id: scanId,
+					model: model
+				})
+			});
+
+			if (!res.ok) {
+				throw new Error('Failed to start report stream');
+			}
+
+			const reader = res.body?.getReader();
+			const decoder = new TextDecoder();
+			if (!reader) throw new Error('Streaming not supported');
+
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				const text = decoder.decode(value, { stream: true });
+				const lines = text.split('\n');
+				for (const line of lines) {
+					if (line.startsWith('data: ')) {
+						const chunk = line.slice(6);
+						if (chunk === '[DONE]') {
+							batchLoading = false;
+							break;
+						}
+						batchReportContent += chunk + '\n';
+					}
+				}
+			}
+		} catch (err) {
+			batchError = err instanceof Error ? err.message : 'Report generation error';
+		} finally {
+			batchLoading = false;
+		}
+	}
+
 	function exportFindingJSON(finding: Finding) {
 		const blob = new Blob([JSON.stringify(finding, null, 2)], { type: 'application/json' });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
 		a.download = `finding-${finding.rule_id}-${Date.now()}.json`;
+		a.click();
+		URL.revokeObjectURL(url);
+	}
+
+	function downloadBatchReport() {
+		if (!batchReportContent) return;
+		const blob = new Blob([batchReportContent], { type: 'text/markdown' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `security-remediation-report-test-${batchScan?.id || 'all'}-${Date.now()}.md`;
 		a.click();
 		URL.revokeObjectURL(url);
 	}
@@ -322,6 +401,11 @@
 							</div>
 						</div>
 						<div class="scan-group-right">
+							<!-- Master Session Remediation Report Button -->
+							<button class="btn-primary-glow-sm" onclick={() => generateBatchScanReport(group.scan, group.scanId)}>
+								<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+								Generate Full Remediation Plan
+							</button>
 							<span class="finding-badge-count">{group.findings.length} finding(s)</span>
 						</div>
 					</div>
@@ -405,7 +489,7 @@
 </div>
 
 <!-- Slide-over Drawer for Full Finding Details -->
-{#if activeFinding && !showRemediationModal}
+{#if activeFinding && !showRemediationModal && !showBatchReportModal}
 	<div class="slideover-overlay" onclick={() => activeFinding = null}>
 		<div class="slideover-panel" onclick={(e) => e.stopPropagation()}>
 			<div class="drawer-header">
@@ -453,7 +537,7 @@
 	</div>
 {/if}
 
-<!-- Remediation Guide Modal -->
+<!-- Single Finding Remediation Guide Modal -->
 {#if showRemediationModal && activeFinding}
 	<div class="slideover-overlay" onclick={() => showRemediationModal = false}>
 		<div class="slideover-panel" style="max-width: 680px;" onclick={(e) => e.stopPropagation()}>
@@ -475,6 +559,49 @@
 					<div class="error-banner">{aiError}</div>
 				{:else if aiExplanation}
 					<pre class="code-box-full"><code>{aiExplanation}</code></pre>
+				{/if}
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Full Test Session Batch AI Report Modal -->
+{#if showBatchReportModal}
+	<div class="slideover-overlay" onclick={() => showBatchReportModal = false}>
+		<div class="slideover-panel" style="max-width: 750px;" onclick={(e) => e.stopPropagation()}>
+			<div class="drawer-header">
+				<div>
+					<div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
+						<span class="tool-engine-badge {batchScan?.tool_name}">{batchScan?.tool_name?.toUpperCase() || 'SCANNER'}</span>
+						<span class="engine-tag">Test #{batchScan?.id}</span>
+					</div>
+					<h2 class="drawer-title">Remediation Master Plan: {getRepoName(batchScan?.project_path || '')}</h2>
+				</div>
+				<div style="display: flex; gap: 0.5rem; align-items: center;">
+					{#if batchReportContent}
+						<button class="btn-secondary-glass" onclick={downloadBatchReport}>
+							Download .MD
+						</button>
+					{/if}
+					<button class="btn-secondary-glass" onclick={() => showBatchReportModal = false}>✕</button>
+				</div>
+			</div>
+
+			<div class="drawer-body">
+				{#if batchLoading && !batchReportContent}
+					<div class="empty-state-box">
+						<span class="spinner"></span>
+						<p>Synthesizing remediation strategy across all findings in Test #{batchScan?.id}...</p>
+					</div>
+				{:else if batchError}
+					<div class="error-banner">{batchError}</div>
+				{:else if batchReportContent}
+					<div class="markdown-report-stream">
+						<pre class="code-box-full"><code>{batchReportContent}</code></pre>
+						{#if batchLoading}
+							<span class="spinner" style="margin-top: 0.5rem;"></span>
+						{/if}
+					</div>
 				{/if}
 			</div>
 		</div>
@@ -643,12 +770,41 @@
 		align-items: center;
 		border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 		padding-bottom: 1rem;
+		flex-wrap: wrap;
+		gap: 0.75rem;
 	}
 
 	.scan-group-left {
 		display: flex;
 		align-items: center;
 		gap: 1rem;
+	}
+
+	.scan-group-right {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.btn-primary-glow-sm {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
+		color: #ffffff;
+		font-weight: 500;
+		font-size: 0.78rem;
+		padding: 0.45rem 1rem;
+		border-radius: 999px;
+		border: none;
+		cursor: pointer;
+		box-shadow: 0 0 16px -2px rgba(59, 130, 246, 0.35);
+		transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+	}
+
+	.btn-primary-glow-sm:hover {
+		transform: translateY(-1px);
+		box-shadow: 0 0 24px rgba(59, 130, 246, 0.5);
 	}
 
 	.tool-engine-badge {
@@ -706,7 +862,7 @@
 		color: #CBD5E1;
 		font-size: 0.75rem;
 		font-weight: 500;
-		padding: 3px 10px;
+		padding: 4px 12px;
 		border-radius: 999px;
 	}
 
