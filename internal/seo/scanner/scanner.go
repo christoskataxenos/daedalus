@@ -62,13 +62,14 @@ func (s *Scanner) executeScan(scanID int, targetURL string, maxPages int, render
 
 		for _, f := range findings {
 			allFindings = append(allFindings, db.Finding{
-				ScanID:   scanID,
-				Category: f.Category,
-				CheckID:  f.CheckID,
-				Severity: f.Severity,
-				PageURL:  f.PageURL,
-				Element:  f.Element,
-				Message:  f.Message,
+				ScanID:    scanID,
+				Category:  f.Category,
+				CheckID:   f.CheckID,
+				Severity:  f.Severity,
+				PageURL:   f.PageURL,
+				Element:   f.Element,
+				Message:   f.Message,
+				Suggestion: f.Suggestion,
 			})
 			
 			switch f.Severity {

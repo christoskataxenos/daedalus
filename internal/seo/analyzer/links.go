@@ -31,6 +31,7 @@ func AnalyzeLinks(page *crawler.CrawledPage) CheckResult {
 			findings = append(findings, Finding{
 				Category: "links", CheckID: "empty_anchor", Severity: SeverityMedium,
 				PageURL: page.URL, Element: href, Message: "Empty anchor text",
+				Suggestion: "Add descriptive anchor text or alt text for image links. Avoid generic text like \"click here\".",
 			})
 		}
 
@@ -38,6 +39,16 @@ func AnalyzeLinks(page *crawler.CrawledPage) CheckResult {
 			findings = append(findings, Finding{
 				Category: "links", CheckID: "internal_nofollow", Severity: SeverityLow,
 				PageURL: page.URL, Element: href, Message: "Internal link is nofollow",
+				Suggestion: "Remove rel=\"nofollow\" from internal links to pass link equity. Use nofollow only for untrusted/external links.",
+			})
+		}
+
+		// Check for external links without rel attributes
+		if strings.HasPrefix(href, "http") && !strings.HasPrefix(href, page.URL[:strings.Index(page.URL[8:], "/")+8]) && rel == "" {
+			findings = append(findings, Finding{
+				Category: "links", CheckID: "external_no_rel", Severity: SeverityLow,
+				PageURL: page.URL, Element: href, Message: "External link missing rel attribute",
+				Suggestion: "Add rel=\"noopener noreferrer\" to external links for security. Consider nofollow for untrusted links.",
 			})
 		}
 	})

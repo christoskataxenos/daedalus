@@ -1,0 +1,28 @@
+# Binaries
+daedalus
+daedalus.exe
+
+# Build artifacts
+dashboard/build/
+dashboard/node_modules/
+dashboard/.svelte-kit/
+dashboard/.vite/
+
+# Go
+*.db
+.dikastis/
+arachne/
+
+# IDE
+.vscode/
+*.swp
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
