@@ -11,19 +11,14 @@
 	);
 
 	$effect(() => {
-		fetch('/api/v1/scans')
+		fetch('/api/v1/scan')
 			.then(r => r.json())
 			.then(data => {
 				scans = Array.isArray(data) ? data : [];
 			})
 			.catch(e => {
 				console.error(e);
-				// Mock data
-				scans = [
-					{ id: '1', domain: 'example.com', score: 85, grade: 'B', pages: 42, findings: { c: 0, h: 2, m: 5, l: 10 }, date: new Date().toISOString() },
-					{ id: '2', domain: 'test.org', score: 92, grade: 'A', pages: 15, findings: { c: 0, h: 0, m: 2, l: 5 }, date: new Date(Date.now() - 86400000).toISOString() },
-					{ id: '3', domain: 'bad-site.net', score: 45, grade: 'F', pages: 120, findings: { c: 5, h: 12, m: 25, l: 40 }, date: new Date(Date.now() - 86400000 * 2).toISOString() }
-				];
+				scans = [];
 			});
 	});
 

@@ -10,64 +10,78 @@
 	let rawScanData = $state<any>(null);
 
 	$effect(() => {
-		if (scanId && scanId !== 'undefined') {
-			fetch(`/api/v1/scan/${scanId}`)
-				.then(r => {
-					if (!r.ok) throw new Error('Scan not found');
-					return r.json();
-				})
-				.then(data => {
-					rawScanData = data;
-					const scan = data.scan || data;
-					const rawFindings = data.findings || [];
-					
-					const cats: Record<string, any[]> = {
-						'On-Page SEO': [],
-						'Technical SEO': [],
-						'Structured Data': [],
-						'Link Health': []
-					};
-
-					for (const f of rawFindings) {
-						let categoryName = 'On-Page SEO';
-						if (f.category === 'technical') categoryName = 'Technical SEO';
-						else if (f.category === 'structured') categoryName = 'Structured Data';
-						else if (f.category === 'links') categoryName = 'Link Health';
-
-						cats[categoryName].push({
-							severity: f.severity,
-							name: f.check_id.replace(/_/g, ' ').toUpperCase(),
-							message: f.message,
-							suggestion: f.suggestion || 'Review element to comply with SEO best practices.',
-							url: f.page_url
-						});
+		async function loadAudit() {
+			try {
+				let targetId = scanId;
+				if (!targetId || targetId === 'undefined') {
+					// Auto fetch the latest scan
+					const allRes = await fetch('/api/v1/scan');
+					if (allRes.ok) {
+						const allScans = await allRes.json();
+						if (Array.isArray(allScans) && allScans.length > 0) {
+							targetId = String(allScans[0].id);
+						}
 					}
+				}
 
-					auditData = {
-						domain: scan.domain,
-						url: scan.url,
-						pages_crawled: scan.pages_crawled,
-						score: Math.round(scan.score),
-						grade: scan.grade || 'N/A',
-						date: scan.completed_at || scan.started_at,
-						findings: {
-							critical: scan.critical_count || 0,
-							high: scan.high_count || 0,
-							medium: scan.medium_count || 0,
-							low: scan.low_count || 0,
-							info: scan.info_count || 0
-						},
-						categories: cats
-					};
+				if (!targetId) {
 					loading = false;
-				})
-				.catch(e => {
-					console.error(e);
-					loading = false;
-				});
-		} else {
-			loading = false;
+					return;
+				}
+
+				const r = await fetch(`/api/v1/scan/${targetId}`);
+				if (!r.ok) throw new Error('Scan not found');
+				const data = await r.json();
+				rawScanData = data;
+				const scan = data.scan || data;
+				const rawFindings = data.findings || [];
+				
+				const cats: Record<string, any[]> = {
+					'On-Page SEO': [],
+					'Technical SEO': [],
+					'Structured Data': [],
+					'Link Health': []
+				};
+
+				for (const f of rawFindings) {
+					let categoryName = 'On-Page SEO';
+					if (f.category === 'technical') categoryName = 'Technical SEO';
+					else if (f.category === 'structured') categoryName = 'Structured Data';
+					else if (f.category === 'links') categoryName = 'Link Health';
+
+					cats[categoryName].push({
+						severity: f.severity,
+						name: (f.check_id || 'ISSUE').replace(/_/g, ' ').toUpperCase(),
+						message: f.message,
+						suggestion: f.suggestion || 'Review element to comply with SEO best practices.',
+						url: f.page_url
+					});
+				}
+
+				auditData = {
+					domain: scan.domain,
+					url: scan.url,
+					pages_crawled: scan.pages_crawled,
+					score: Math.round(scan.score),
+					grade: scan.grade || 'N/A',
+					date: scan.completed_at || scan.started_at,
+					findings: {
+						critical: scan.critical_count || 0,
+						high: scan.high_count || 0,
+						medium: scan.medium_count || 0,
+						low: scan.low_count || 0,
+						info: scan.info_count || 0
+					},
+					categories: cats
+				};
+			} catch (e) {
+				console.error(e);
+			} finally {
+				loading = false;
+			}
 		}
+
+		loadAudit();
 	});
 
 	function exportJSON() {
