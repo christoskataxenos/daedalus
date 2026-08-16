@@ -35,9 +35,12 @@
 	function filteredControls() {
 		return controls.filter(c => {
 			if (filterCategory !== 'all' && c.category !== filterCategory) return false;
-			if (filterStatus !== 'all' && c.implementation_status !== filterStatus) return false;
-			if (searchQuery && !c.name.toLowerCase().includes(searchQuery.toLowerCase()) && 
-				!c.id.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+			if (searchQuery) {
+				const q = (searchQuery || '').toLowerCase();
+				const name = String(c.name || '').toLowerCase();
+				const id = String(c.id || '').toLowerCase();
+				if (!name.includes(q) && !id.includes(q)) return false;
+			}
 			return true;
 		});
 	}

@@ -2,8 +2,13 @@
 	import { formatDateTime } from '$lib';
 	
 	let scans = $state<any[]>([]);
-	let filteredScans = $derived(scans.filter(s => s.domain.toLowerCase().includes(search.toLowerCase())));
 	let search = $state('');
+	let filteredScans = $derived(
+		scans.filter(s => {
+			const target = String(s.domain || s.project_path || s.url || '').toLowerCase();
+			return target.includes((search || '').toLowerCase());
+		})
+	);
 
 	$effect(() => {
 		fetch('/api/v1/scans')
