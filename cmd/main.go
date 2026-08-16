@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"embed"
 	"flag"
 	"fmt"
 	"log"
@@ -11,12 +10,10 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/christoskataxenos/daedalus"
 	"github.com/christoskataxenos/daedalus/internal/api"
 	"github.com/christoskataxenos/daedalus/internal/orchestrator"
 )
-
-//go:embed all:dashboard/build
-var dashboardFS embed.FS
 
 func main() {
 	port := flag.String("port", "8000", "Port for Daedalus Unified Gateway")
@@ -97,7 +94,7 @@ func main() {
 		os.Exit(0)
 	}()
 
-	server := api.NewServer(sup, dashboardFS)
+	server := api.NewServer(sup, daedalus.DashboardFS)
 	if err := server.Start(*port); err != nil {
 		log.Fatalf("Failed to start Daedalus gateway: %v", err)
 	}
