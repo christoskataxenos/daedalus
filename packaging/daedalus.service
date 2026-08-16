@@ -1,0 +1,14 @@
+[Unit]
+Description=Daedalus Unified DevSecOps & SEO Suite Daemon
+After=network.target
+
+[Service]
+Type=simple
+User=christos
+WorkingDirectory=/home/christos/devops
+ExecStart=/usr/local/bin/daedalus start --port 8000
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

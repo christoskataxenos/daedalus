@@ -1,0 +1,26 @@
+# packaging/nfpm.yaml
+name: "daedalus"
+arch: "amd64"
+platform: "linux"
+version: "1.0.0"
+section: "devel"
+priority: "optional"
+maintainer: "Christos Kataxenos <christos@kataxenos.com>"
+description: "Daedalus - Unified DevSecOps & Technical SEO Engineering Suite"
+vendor: "Greek Mythology DevOps Suite"
+homepage: "https://github.com/christoskataxenos/daedalus"
+license: "MIT"
+
+contents:
+  - src: "../daedalus"
+    dst: "/usr/local/bin/daedalus"
+    file_info:
+      mode: 0755
+  - src: "./daedalus.desktop"
+    dst: "/usr/share/applications/daedalus.desktop"
+    file_info:
+      mode: 0644
+  - src: "./daedalus.service"
+    dst: "/etc/systemd/system/daedalus.service"
+    file_info:
+      mode: 0644

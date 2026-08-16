@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Daedalus DevSecOps
+Comment=Unified Security, Compliance and Technical SEO Suite
+Exec=daedalus start
+Terminal=false
+Type=Application
+Categories=Development;Security;Network;
+StartupNotify=true
