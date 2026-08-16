@@ -612,16 +612,23 @@ func (s *Server) handleFSBrowse(w http.ResponseWriter, r *http.Request) {
 		Path string `json:"path"`
 	}
 
-	// Detect OS and provide appropriate root mounts & drives
+	// Detect OS and provide appropriate root mounts, removable drives (USB/SD), and NAS shares
 	var bookmarks []Bookmark
 	if runtime.GOOS == "windows" {
-		// Detect available Windows Drives (C:\, D:\, E:\, Z:\ for NAS)
-		for _, drive := range []string{"C", "D", "E", "F", "G", "Z"} {
+		// Scan all Windows drive letters A-Z (covers Fixed, Removable USB, SD Readers, and Network Drives)
+		for r := 'A'; r <= 'Z'; r++ {
+			drive := string(r)
 			drivePath := drive + `:\`
 			if _, err := os.Stat(drivePath); err == nil {
-				label := fmt.Sprintf("Local Disk (%s:)", drive)
-				if drive == "Z" || drive == "N" {
-					label = fmt.Sprintf("Network Share / NAS (%s:)", drive)
+				label := fmt.Sprintf("Drive (%s:)", drive)
+				if drive == "C" {
+					label = "System Drive (C:)"
+				} else if drive == "D" || drive == "E" {
+					label = fmt.Sprintf("Storage / Removable (%s:)", drive)
+				} else if drive == "Z" || drive == "N" {
+					label = fmt.Sprintf("NAS / Network Drive (%s:)", drive)
+				} else {
+					label = fmt.Sprintf("Removable / USB / SD (%s:)", drive)
 				}
 				bookmarks = append(bookmarks, Bookmark{Name: label, Path: drivePath})
 			}
@@ -631,15 +638,43 @@ func (s *Server) handleFSBrowse(w http.ResponseWriter, r *http.Request) {
 			bookmarks = append([]Bookmark{{Name: "User Profile", Path: userHome}}, bookmarks...)
 		}
 	} else {
-		// Linux / Unix / macOS Mounts
+		// Linux / Unix / macOS Dynamic Removable Mount Detection (USB, SD cards, External Drives)
 		userHome, _ := os.UserHomeDir()
 		bookmarks = []Bookmark{
 			{Name: "DevOps Workspace", Path: "/home/christos/devops"},
 			{Name: "Home Directory (~)", Path: userHome},
-			{Name: "NAS & Network Mounts (/mnt)", Path: "/mnt"},
-			{Name: "External Media (/media)", Path: "/media"},
-			{Name: "Root Filesystem (/)", Path: "/"},
 		}
+
+		// Dynamically scan for active USB / SD card mounts in /media/$USER, /media, /run/media/$USER
+		mediaPaths := []string{
+			filepath.Join("/media", os.Getenv("USER")),
+			"/media/christos",
+			"/media",
+			filepath.Join("/run/media", os.Getenv("USER")),
+			"/mnt",
+		}
+		seenPaths := make(map[string]bool)
+		for _, mp := range mediaPaths {
+			if seenPaths[mp] {
+				continue
+			}
+			seenPaths[mp] = true
+			if subDirs, rErr := os.ReadDir(mp); rErr == nil {
+				for _, sub := range subDirs {
+					if sub.IsDir() && !strings.HasPrefix(sub.Name(), ".") {
+						devPath := filepath.Join(mp, sub.Name())
+						bookmarks = append(bookmarks, Bookmark{
+							Name: fmt.Sprintf("USB / SD / Drive [%s]", sub.Name()),
+							Path: devPath,
+						})
+					}
+				}
+			}
+		}
+
+		bookmarks = append(bookmarks, Bookmark{Name: "NAS & Mounts Root (/mnt)", Path: "/mnt"})
+		bookmarks = append(bookmarks, Bookmark{Name: "All External Media (/media)", Path: "/media"})
+		bookmarks = append(bookmarks, Bookmark{Name: "Root Filesystem (/)", Path: "/"})
 	}
 
 	// Add parent directory navigation if not at filesystem root
