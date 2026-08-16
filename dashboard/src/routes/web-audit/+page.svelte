@@ -85,7 +85,7 @@
 			const res = await fetch('/api/v1/webaudit/scan', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ url: cleanUrl })
+				body: JSON.stringify({ target_url: cleanUrl, url: cleanUrl })
 			});
 
 			if (!res.ok) {
@@ -172,7 +172,7 @@ Format output as a clean configuration snippet with comments on how to apply.`;
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = `dikastis-web-audit-${new URL(auditResult.target_url).hostname}.json`;
+		a.download = `web-audit-${new URL(auditResult.target_url).hostname}.json`;
 		a.click();
 		URL.revokeObjectURL(url);
 	}
@@ -181,25 +181,31 @@ Format output as a clean configuration snippet with comments on how to apply.`;
 <div class="web-audit-page">
 	<div class="page-header">
 		<div>
-			<h1>🌐 Live Web Radar (DAST & Security Headers)</h1>
-			<p class="subtitle">Black-box passive audit for active websites: <b>HTTP Security Headers, SSL/TLS Certificates, Cookies & Attack Vectors</b></p>
+			<div class="meta-label">DYNAMIC SECURITY ANALYSIS</div>
+			<h1 class="page-title">Live Web Radar</h1>
+			<p class="page-subtitle">Passive DAST inspection for active endpoints: HTTP headers, TLS/SSL certificates, cookies, and transport security.</p>
 		</div>
 	</div>
 
 	<!-- TARGET INPUT HERO -->
-	<div class="audit-input-card">
+	<div class="glass-ambient-card input-hero-card">
 		<div class="input-row">
 			<div class="url-input-container">
-				<span class="url-icon">🌐</span>
+				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="url-icon"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
 				<input 
 					type="url" 
 					bind:value={targetUrl} 
-					placeholder="https://your-domain.com or https://example.com" 
+					placeholder="https://example.com" 
 					onkeydown={(e) => e.key === 'Enter' && runAudit()}
 				/>
 			</div>
-			<button class="btn btn-audit" onclick={runAudit} disabled={isAuditing}>
-				{isAuditing ? '⏳ PROBING ENDPOINT...' : '⚡ AUDIT LIVE ENDPOINT'}
+			<button class="btn-primary-glow" onclick={runAudit} disabled={isAuditing}>
+				{#if isAuditing}
+					<span class="spinner" style="margin-right: 8px;"></span>
+					<span>Auditing Target...</span>
+				{:else}
+					<span>Audit Live Endpoint</span>
+				{/if}
 			</button>
 		</div>
 
@@ -212,16 +218,16 @@ Format output as a clean configuration snippet with comments on how to apply.`;
 	</div>
 
 	{#if auditError}
-		<div class="alert-error">
-			<span>⚠️ {auditError}</span>
+		<div class="error-banner">
+			<span>{auditError}</span>
 		</div>
 	{/if}
 
 	{#if isAuditing}
-		<div class="scanning-hero">
-			<div class="radar-spinner"></div>
-			<h3>Probing Live Web Target: <code>{targetUrl}</code></h3>
-			<p>Testing SSL/TLS handshake, HSTS enforcement, Content-Security-Policy, Cookie flags, and X-Frame-Options...</p>
+		<div class="empty-state-box">
+			<span class="spinner" style="width: 28px; height: 28px;"></span>
+			<h3>Probing Live Target: {targetUrl}</h3>
+			<p>Inspecting TLS handshake, security headers, cookie attributes, and transport enforcement...</p>
 		</div>
 	{:else if auditResult}
 		<!-- AUDIT RESULTS COCKPIT -->
@@ -229,139 +235,121 @@ Format output as a clean configuration snippet with comments on how to apply.`;
 			<!-- TOP SCORECARD ROW -->
 			<div class="scorecard-grid">
 				<!-- GRADE CARD -->
-				<div class="grade-card grade-{auditResult.grade.replace('+', '-plus')}">
-					<div class="grade-badge">{auditResult.grade}</div>
-					<div class="grade-info">
-						<span class="grade-title">SECURITY POSTURE GRADE</span>
-						<span class="grade-sub">Score: <b>{auditResult.score}/100</b> • Status: <b>{auditResult.status_code} OK</b></span>
+				<div class="score-card-horizontal">
+					<div style="display: flex; align-items: center; gap: 1.5rem;">
+						<div class="circular-grade">
+							<span class="grade-text">{auditResult.grade}</span>
+						</div>
+						<div>
+							<h3 style="font-size: 1.15rem; font-weight: 550; color: var(--text-bright); margin-bottom: 0.25rem;">Security Posture Grade</h3>
+							<p style="font-size: 0.85rem; color: var(--text-muted);">
+								Score: <strong style="color: var(--text-bright);">{auditResult.score}/100</strong> • Status: <strong style="color: var(--text-bright);">{auditResult.status_code} OK</strong>
+							</p>
+						</div>
+					</div>
+					<div style="display: flex; gap: 0.5rem;">
+						<button class="btn-secondary-glass" onclick={generateAIServerConfig}>
+							Generate Hardening Config
+						</button>
+						<button class="btn-secondary-glass" onclick={downloadJSON}>
+							Export JSON
+						</button>
 					</div>
 				</div>
 
 				<!-- TELEMETRY STATS -->
-				<div class="telemetry-card">
-					<div class="tele-item pass">
-						<span class="tele-val">{auditResult.passed_count}</span>
-						<span class="tele-lbl">PASSED CHECKS</span>
+				<div class="stats-row">
+					<div class="stat-pill pass">
+						<span class="val">{auditResult.passed_count}</span>
+						<span class="lbl">Passed Checks</span>
 					</div>
-					<div class="tele-item warn">
-						<span class="tele-val">{auditResult.warning_count}</span>
-						<span class="tele-lbl">WARNINGS</span>
+					<div class="stat-pill warn">
+						<span class="val">{auditResult.warning_count}</span>
+						<span class="lbl">Warnings</span>
 					</div>
-					<div class="tele-item fail">
-						<span class="tele-val">{auditResult.failed_count}</span>
-						<span class="tele-lbl">FAILED / MISSING</span>
+					<div class="stat-pill fail">
+						<span class="val">{auditResult.failed_count}</span>
+						<span class="lbl">Failed Checks</span>
 					</div>
-				</div>
-
-				<!-- ACTION CARD -->
-				<div class="action-card">
-					<button class="btn btn-ai-fix" onclick={generateAIServerConfig}>
-						🤖 Generate AI Server Config Fix
-					</button>
-					<button class="btn btn-export-json" onclick={downloadJSON}>
-						💾 Export Audit JSON
-					</button>
 				</div>
 			</div>
 
-			<!-- SSL/TLS CERTIFICATE CARD -->
-			<div class="section-card">
-				<div class="section-header">
-					<h3>🔒 SSL / TLS Certificate Telemetry</h3>
+			<!-- TLS / CERTIFICATE CARD -->
+			<div class="glass-ambient-card">
+				<div class="card-sec-header">
+					<h3>SSL / TLS Transport Layer</h3>
 					{#if auditResult.tls.supported}
-						<span class="badge-tls-ok">✅ {auditResult.tls.version} Valid</span>
+						<span class="status-badge pass">{auditResult.tls.version} Active</span>
 					{:else}
-						<span class="badge-tls-bad">❌ Insecure / HTTP Only</span>
+						<span class="status-badge fail">Insecure Connection</span>
 					{/if}
 				</div>
 
 				{#if auditResult.tls.supported}
-					<div class="tls-grid">
-						<div class="tls-item">
-							<span class="tls-lbl">Common Name / Subject</span>
-							<span class="tls-val">{auditResult.tls.subject || 'N/A'}</span>
+					<div class="tls-meta-grid">
+						<div class="meta-item">
+							<span class="meta-lbl">Subject</span>
+							<span class="meta-val">{auditResult.tls.subject || 'N/A'}</span>
 						</div>
-						<div class="tls-item">
-							<span class="tls-lbl">Certificate Issuer</span>
-							<span class="tls-val">{auditResult.tls.issuer || 'N/A'}</span>
+						<div class="meta-item">
+							<span class="meta-lbl">Issuer</span>
+							<span class="meta-val">{auditResult.tls.issuer || 'N/A'}</span>
 						</div>
-						<div class="tls-item">
-							<span class="tls-lbl">Cipher Suite</span>
-							<span class="tls-val font-mono">{auditResult.tls.cipher_suite || 'N/A'}</span>
+						<div class="meta-item">
+							<span class="meta-lbl">Cipher Suite</span>
+							<span class="meta-val font-mono">{auditResult.tls.cipher_suite || 'N/A'}</span>
 						</div>
-						<div class="tls-item">
-							<span class="tls-lbl">Expiration Status</span>
-							<span class="tls-val {auditResult.tls.days_remaining < 20 ? 'exp-warn' : 'exp-ok'}">
-								🗓️ {formatDate(auditResult.tls.expires_at)} ({auditResult.tls.days_remaining} days remaining)
-							</span>
+						<div class="meta-item">
+							<span class="meta-lbl">Validity & Expiration</span>
+							<span class="meta-val">{formatDate(auditResult.tls.expires_at)} ({auditResult.tls.days_remaining} days remaining)</span>
 						</div>
 					</div>
 				{/if}
 			</div>
 
 			<!-- HTTP SECURITY HEADERS BREAKDOWN -->
-			<div class="section-card">
-				<div class="section-header">
-					<h3>🛡️ HTTP Security Headers Audit ({auditResult.headers.length} Checked)</h3>
+			<div class="glass-ambient-card">
+				<div class="card-sec-header">
+					<h3>HTTP Security Headers ({auditResult.headers.length} Checked)</h3>
 				</div>
 
-				<div class="headers-table-container">
-					<table class="headers-table">
-						<thead>
-							<tr>
-								<th>Status</th>
-								<th>Security Header</th>
-								<th>Live Response Value</th>
-								<th>Threat & Remediation</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each auditResult.headers as h}
-								<tr class="header-row status-{h.status}">
-									<td class="status-cell">
-										{#if h.status === 'passed'}
-											<span class="badge-pass">PASS</span>
-										{:else if h.status === 'warning'}
-											<span class="badge-warn">WARN</span>
-										{:else}
-											<span class="badge-fail">MISSING</span>
-										{/if}
-									</td>
-									<td class="header-name-cell font-mono">
-										<strong>{h.header}</strong>
-										<p class="header-desc">{h.description}</p>
-									</td>
-									<td class="header-val-cell font-mono">
-										<code>{h.value}</code>
-									</td>
-									<td class="header-rem-cell">
-										<p class="rem-text">{h.remediation}</p>
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
+				<div class="headers-list">
+					{#each auditResult.headers as h}
+						<div class="finding-row status-{h.status}">
+							<div style="display: flex; flex-direction: column; gap: 0.25rem; flex: 1;">
+								<div style="display: flex; align-items: center; gap: 0.75rem;">
+									<span class="status-badge {h.status}">{h.status.toUpperCase()}</span>
+									<strong style="font-size: 0.95rem; color: var(--text-bright); font-family: var(--font-mono);">{h.header}</strong>
+								</div>
+								<span style="font-size: 0.84rem; color: var(--text-muted);">{h.description}</span>
+								{#if h.value}
+									<span class="code-box font-mono" style="margin-top: 0.35rem; font-size: 0.78rem;">{h.value}</span>
+								{/if}
+								{#if h.remediation && h.status !== 'passed'}
+									<span style="font-size: 0.8rem; color: #FB923C; margin-top: 0.25rem;">Remediation: {h.remediation}</span>
+								{/if}
+							</div>
+						</div>
+					{/each}
 				</div>
 			</div>
 
-			<!-- COOKIES SECURITY HYGIENE -->
+			<!-- COOKIE FLAGS -->
 			{#if auditResult.cookies && auditResult.cookies.length > 0}
-				<div class="section-card">
-					<div class="section-header">
-						<h3>🍪 Cookie Security Flags ({auditResult.cookies.length} Cookies)</h3>
+				<div class="glass-ambient-card">
+					<div class="card-sec-header">
+						<h3>Cookie Security Flags ({auditResult.cookies.length} Cookies)</h3>
 					</div>
-
-					<div class="cookies-grid">
-						{#each auditResult.cookies as c}
-							<div class="cookie-card status-{c.status}">
-								<div class="cookie-top">
-									<strong class="cookie-name font-mono">{c.name}</strong>
-									<span class="cookie-badge">{c.status.toUpperCase()}</span>
-								</div>
-								<div class="cookie-flags">
-									<span class="flag {c.secure ? 'on' : 'off'}">Secure: {c.secure ? 'YES' : 'NO'}</span>
-									<span class="flag {c.http_only ? 'on' : 'off'}">HttpOnly: {c.http_only ? 'YES' : 'NO'}</span>
-									<span class="flag on">SameSite: {c.same_site}</span>
+					<div class="cookie-grid">
+						{#each auditResult.cookies as cookie}
+							<div class="finding-row">
+								<div>
+									<strong style="font-size: 0.9rem; color: var(--text-bright);">{cookie.name}</strong>
+									<div style="display: flex; gap: 0.5rem; margin-top: 0.4rem;">
+										<span class="status-badge {cookie.secure ? 'pass' : 'fail'}">Secure: {cookie.secure ? 'YES' : 'NO'}</span>
+										<span class="status-badge {cookie.http_only ? 'pass' : 'fail'}">HttpOnly: {cookie.http_only ? 'YES' : 'NO'}</span>
+										<span class="status-badge warn">SameSite: {cookie.same_site || 'None'}</span>
+									</div>
 								</div>
 							</div>
 						{/each}
@@ -370,158 +358,293 @@ Format output as a clean configuration snippet with comments on how to apply.`;
 			{/if}
 		</div>
 	{/if}
-
-	<!-- MODAL: SERVER CONFIG GENERATOR -->
-	{#if aiConfigModal}
-		<div class="modal-overlay" onclick={() => aiConfigModal = false}>
-			<div class="modal-card" onclick={(e) => e.stopPropagation()}>
-				<div class="modal-header">
-					<div>
-						<h2>Hardened Server Configuration Snippet</h2>
-						<p class="modal-sub">Generate drop-in headers config for Nginx, Caddy, Apache, or Cloudflare</p>
-					</div>
-					<button class="btn-close" onclick={() => aiConfigModal = false}>✕</button>
-				</div>
-
-				<div class="server-type-bar">
-					<button class="btn-server {serverType === 'nginx' ? 'active' : ''}" onclick={() => { serverType = 'nginx'; generateAIServerConfig(); }}>Nginx</button>
-					<button class="btn-server {serverType === 'caddy' ? 'active' : ''}" onclick={() => { serverType = 'caddy'; generateAIServerConfig(); }}>Caddy</button>
-					<button class="btn-server {serverType === 'apache' ? 'active' : ''}" onclick={() => { serverType = 'apache'; generateAIServerConfig(); }}>Apache (.htaccess)</button>
-					<button class="btn-server {serverType === 'nextjs' ? 'active' : ''}" onclick={() => { serverType = 'nextjs'; generateAIServerConfig(); }}>Next.js / Vercel</button>
-					<button class="btn-server {serverType === 'cloudflare' ? 'active' : ''}" onclick={() => { serverType = 'cloudflare'; generateAIServerConfig(); }}>Cloudflare Rules</button>
-				</div>
-
-				<div class="modal-body">
-					{#if aiConfigLoading}
-						<div class="loading-box">
-							<div class="radar-spinner"></div>
-							<p>Generating hardened <code>{serverType}</code> configuration...</p>
-						</div>
-					{:else if aiConfigText}
-						<pre class="ai-config-view"><code>{aiConfigText}</code></pre>
-					{/if}
-				</div>
-			</div>
-		</div>
-	{/if}
 </div>
 
+<!-- Hardening Config Drawer -->
+{#if aiConfigModal}
+	<div class="slideover-overlay" onclick={() => aiConfigModal = false}>
+		<div class="slideover-panel" style="max-width: 720px;" onclick={(e) => e.stopPropagation()}>
+			<div class="drawer-header">
+				<div>
+					<h2 class="drawer-title">Hardened Server Configuration</h2>
+					<p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">Generated server directives to enforce missing headers</p>
+				</div>
+				<button class="btn-secondary-glass" onclick={() => aiConfigModal = false}>✕</button>
+			</div>
+
+			<div class="drawer-body">
+				<div class="segmented-control" style="width: 100%; justify-content: space-between;">
+					<button class="segment-btn" class:active={serverType === 'nginx'} onclick={() => { serverType = 'nginx'; generateAIServerConfig(); }}>NGINX</button>
+					<button class="segment-btn" class:active={serverType === 'caddy'} onclick={() => { serverType = 'caddy'; generateAIServerConfig(); }}>Caddy</button>
+					<button class="segment-btn" class:active={serverType === 'apache'} onclick={() => { serverType = 'apache'; generateAIServerConfig(); }}>Apache</button>
+					<button class="segment-btn" class:active={serverType === 'nextjs'} onclick={() => { serverType = 'nextjs'; generateAIServerConfig(); }}>Next.js</button>
+					<button class="segment-btn" class:active={serverType === 'cloudflare'} onclick={() => { serverType = 'cloudflare'; generateAIServerConfig(); }}>Cloudflare</button>
+				</div>
+
+				{#if aiConfigLoading}
+					<div class="empty-state-box">
+						<span class="spinner"></span>
+						<p>Synthesizing hardened {serverType.toUpperCase()} configuration...</p>
+					</div>
+				{:else if aiConfigText}
+					<pre class="code-box-full"><code>{aiConfigText}</code></pre>
+				{/if}
+			</div>
+		</div>
+	</div>
+{/if}
+
 <style>
-	.web-audit-page { padding: 24px; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
-	.page-header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; }
-	.subtitle { margin: 0; color: #8b9bb4; font-size: 13px; }
+	.web-audit-page {
+		display: flex;
+		flex-direction: column;
+		gap: 2rem;
+		max-width: 1200px;
+	}
 
-	/* Input Hero */
-	.audit-input-card { background: #0d121f; border: 1px solid #1c2638; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
-	.input-row { display: flex; gap: 12px; }
-	@media (max-width: 768px) { .input-row { flex-direction: column; } }
-	.url-input-container { flex: 1; display: flex; align-items: center; gap: 10px; background: #090d16; border: 1px solid #1f293d; border-radius: 8px; padding: 10px 16px; }
-	.url-icon { font-size: 16px; }
-	.url-input-container input { flex: 1; background: none; border: none; color: #ffffff; font-size: 14px; outline: none; font-family: monospace; }
-	.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; border: none; transition: all 0.15s ease; }
-	.btn-audit { background: #00e5ff; color: #090d16; white-space: nowrap; font-size: 13px; letter-spacing: 0.5px; }
-	.btn-audit:hover { background: #33ebff; box-shadow: 0 0 15px rgba(0, 229, 255, 0.4); }
+	.page-header {
+		display: flex;
+		flex-direction: column;
+	}
 
-	.presets-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-	.preset-label { font-size: 11px; font-weight: 700; color: #62728d; text-transform: uppercase; }
-	.preset-btn { background: #141c2e; border: 1px solid #1c2638; color: #8b9bb4; padding: 4px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; }
-	.preset-btn:hover { color: #00e5ff; border-color: #00e5ff; }
+	.meta-label {
+		font-size: 0.75rem;
+		color: #60A5FA;
+		font-weight: 500;
+		letter-spacing: 0.06em;
+		margin-bottom: 0.25rem;
+	}
 
-	.alert-error { background: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055; padding: 12px 16px; border-radius: 8px; font-size: 13px; }
+	.page-title {
+		font-size: 2.25rem;
+		font-weight: 550;
+		color: #F1F5F9;
+		letter-spacing: -0.035em;
+		margin: 0 0 0.4rem;
+	}
 
-	.scanning-hero { background: #0d121f; border: 1px solid #1c2638; border-radius: 12px; padding: 40px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-	.radar-spinner { width: 40px; height: 40px; border: 3px solid rgba(0, 229, 255, 0.2); border-top-color: #00e5ff; border-radius: 50%; animation: spin 0.8s linear infinite; }
-	@keyframes spin { to { transform: rotate(360deg); } }
+	.page-subtitle {
+		font-size: 0.95rem;
+		color: #94A3B8;
+		font-weight: 350;
+		margin: 0;
+	}
 
-	/* Scorecard */
-	.results-cockpit { display: flex; flex-direction: column; gap: 20px; }
-	.scorecard-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; }
-	@media (max-width: 1000px) { .scorecard-grid { grid-template-columns: 1fr; } }
+	.input-hero-card {
+		padding: 2rem 2.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+	}
 
-	.grade-card { display: flex; align-items: center; gap: 18px; padding: 18px 24px; border-radius: 10px; border: 1px solid #1c2638; background: #0d121f; }
-	.grade-badge { width: 64px; height: 64px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 900; font-family: monospace; }
-	.grade-A-plus, .grade-A { border-color: #00ff9d; }
-	.grade-A-plus .grade-badge, .grade-A .grade-badge { background: rgba(0, 255, 157, 0.2); color: #00ff9d; border: 2px solid #00ff9d; }
-	.grade-B { border-color: #ffb800; }
-	.grade-B .grade-badge { background: rgba(255, 184, 0, 0.2); color: #ffb800; border: 2px solid #ffb800; }
-	.grade-C, .grade-D, .grade-F { border-color: #ff0055; }
-	.grade-C .grade-badge, .grade-D .grade-badge, .grade-F .grade-badge { background: rgba(255, 0, 85, 0.2); color: #ff0055; border: 2px solid #ff0055; }
-	
-	.grade-title { display: block; font-size: 11px; font-weight: 800; color: #8b9bb4; letter-spacing: 0.5px; }
-	.grade-sub { display: block; font-size: 13px; color: #ffffff; margin-top: 4px; }
+	.input-row {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
 
-	.telemetry-card { background: #0d121f; border: 1px solid #1c2638; border-radius: 10px; padding: 14px 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
-	.tele-item { display: flex; flex-direction: column; justify-content: center; }
-	.tele-val { font-size: 22px; font-weight: 800; font-family: monospace; }
-	.tele-lbl { font-size: 9px; font-weight: 800; color: #62728d; letter-spacing: 0.5px; margin-top: 2px; }
-	.tele-item.pass .tele-val { color: #00ff9d; }
-	.tele-item.warn .tele-val { color: #ffb800; }
-	.tele-item.fail .tele-val { color: #ff0055; }
+	.url-input-container {
+		position: relative;
+		flex: 1;
+		display: flex;
+		align-items: center;
+	}
 
-	.action-card { display: flex; flex-direction: column; gap: 10px; justify-content: center; background: #0d121f; border: 1px solid #1c2638; border-radius: 10px; padding: 14px 18px; }
-	.btn-ai-fix { background: rgba(189, 0, 255, 0.2); border: 1px solid #bd00ff; color: #e07aff; }
-	.btn-ai-fix:hover { background: #bd00ff; color: #ffffff; }
-	.btn-export-json { background: rgba(0, 229, 255, 0.15); border: 1px solid #00e5ff; color: #00e5ff; }
-	.btn-export-json:hover { background: #00e5ff; color: #090d16; }
+	.url-icon {
+		position: absolute;
+		left: 1.25rem;
+		color: #64748B;
+		pointer-events: none;
+	}
 
-	/* Sections */
-	.section-card { background: #0d121f; border: 1px solid #1c2638; border-radius: 10px; padding: 20px; }
-	.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-	.section-header h3 { margin: 0; font-size: 15px; font-weight: 800; color: #ffffff; }
-	.badge-tls-ok { background: rgba(0, 255, 157, 0.15); border: 1px solid #00ff9d; color: #00ff9d; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; }
-	.badge-tls-bad { background: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; }
+	.url-input-container input {
+		width: 100%;
+		padding-left: 3.25rem;
+	}
 
-	.tls-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-	@media (max-width: 900px) { .tls-grid { grid-template-columns: repeat(2, 1fr); } }
-	.tls-item { background: #090d16; border: 1px solid #1f293d; border-radius: 6px; padding: 12px; }
-	.tls-lbl { display: block; font-size: 10px; font-weight: 800; color: #62728d; margin-bottom: 4px; }
-	.tls-val { font-size: 12px; color: #d1d7e0; font-weight: 600; }
-	.exp-ok { color: #00ff9d; }
-	.exp-warn { color: #ff0055; font-weight: 800; }
+	.presets-row {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
 
-	/* Table */
-	.headers-table-container { overflow-x: auto; }
-	.headers-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-	.headers-table th { text-align: left; padding: 10px 14px; background: #090d16; color: #8b9bb4; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid #1c2638; }
-	.headers-table td { padding: 12px 14px; border-bottom: 1px solid #141c2e; vertical-align: top; }
-	
-	.badge-pass { background: rgba(0, 255, 157, 0.2); color: #00ff9d; font-weight: 800; padding: 3px 8px; border-radius: 4px; font-size: 10px; }
-	.badge-warn { background: rgba(255, 184, 0, 0.2); color: #ffb800; font-weight: 800; padding: 3px 8px; border-radius: 4px; font-size: 10px; }
-	.badge-fail { background: rgba(255, 0, 85, 0.2); color: #ff0055; font-weight: 800; padding: 3px 8px; border-radius: 4px; font-size: 10px; }
-	
-	.header-name-cell strong { color: #ffffff; font-size: 13px; }
-	.header-desc { margin: 4px 0 0; color: #8b9bb4; font-size: 11px; line-height: 1.4; }
-	.header-val-cell code { background: #090d16; border: 1px solid #1f293d; padding: 4px 8px; border-radius: 4px; color: #a6e3a1; font-size: 11px; word-break: break-all; }
-	.header-row.status-failed .header-val-cell code { color: #ff0055; border-color: rgba(255, 0, 85, 0.3); }
-	.rem-text { margin: 0; color: #d1d7e0; font-size: 12px; line-height: 1.4; }
+	.preset-label {
+		font-size: 0.8rem;
+		color: #64748B;
+		font-weight: 400;
+	}
 
-	/* Cookies */
-	.cookies-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-	@media (max-width: 900px) { .cookies-grid { grid-template-columns: 1fr; } }
-	.cookie-card { background: #090d16; border: 1px solid #1f293d; border-radius: 8px; padding: 12px 14px; }
-	.cookie-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-	.cookie-name { color: #ffffff; font-size: 13px; }
-	.cookie-badge { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: rgba(0, 255, 157, 0.15); color: #00ff9d; }
-	.cookie-card.status-warning .cookie-badge { background: rgba(255, 184, 0, 0.15); color: #ffb800; }
-	.cookie-flags { display: flex; gap: 6px; flex-wrap: wrap; }
-	.flag { font-size: 10px; padding: 3px 8px; border-radius: 4px; font-weight: 700; }
-	.flag.on { background: rgba(0, 255, 157, 0.1); color: #00ff9d; }
-	.flag.off { background: rgba(255, 0, 85, 0.1); color: #ff0055; }
+	.preset-btn {
+		background: rgba(255, 255, 255, 0.04);
+		border: 1px solid rgba(255, 255, 255, 0.08);
+		color: #94A3B8;
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		font-size: 0.75rem;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
 
-	/* Modal */
-	.modal-overlay { position: fixed; inset: 0; background: rgba(4, 7, 13, 0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 24px; }
-	.modal-card { background: #0d121f; border: 1px solid #1c2638; border-radius: 12px; max-width: 950px; width: 100%; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
-	.modal-header { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 24px; border-bottom: 1px solid #1c2638; }
-	.modal-header h2 { margin: 0 0 4px; font-size: 17px; color: #ffffff; }
-	.modal-sub { margin: 0; color: #8b9bb4; font-size: 12px; }
-	.btn-close { background: none; border: none; color: #8b9bb4; font-size: 18px; cursor: pointer; }
-	.btn-close:hover { color: #ffffff; }
+	.preset-btn:hover {
+		color: #F1F5F9;
+		background: rgba(255, 255, 255, 0.08);
+		border-color: rgba(255, 255, 255, 0.15);
+	}
 
-	.server-type-bar { display: flex; gap: 8px; padding: 12px 24px; background: #090d16; border-bottom: 1px solid #1c2638; overflow-x: auto; }
-	.btn-server { background: #141c2e; border: 1px solid #1c2638; color: #8b9bb4; padding: 6px 14px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; }
-	.btn-server.active { background: #00e5ff; color: #090d16; border-color: #00e5ff; font-weight: 700; }
+	.error-banner {
+		background: rgba(239, 68, 68, 0.12);
+		border: 1px solid rgba(239, 68, 68, 0.4);
+		border-radius: 12px;
+		padding: 1rem 1.5rem;
+		color: #FCA5A5;
+		font-size: 0.9rem;
+	}
 
-	.modal-body { padding: 20px 24px; overflow-y: auto; }
-	.ai-config-view { background: #050811; border: 1px solid #1f293d; border-radius: 8px; padding: 16px; margin: 0; color: #d1d7e0; font-size: 12px; line-height: 1.6; white-space: pre-wrap; font-family: monospace; }
-	.loading-box { text-align: center; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: #8b9bb4; }
+	.results-cockpit {
+		display: flex;
+		flex-direction: column;
+		gap: 1.75rem;
+	}
+
+	.scorecard-grid {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.circular-grade {
+		width: 54px;
+		height: 54px;
+		border-radius: 50%;
+		background: rgba(59, 130, 246, 0.15);
+		border: 2px solid #3B82F6;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-shadow: 0 0 20px rgba(59, 130, 246, 0.35);
+	}
+
+	.grade-text {
+		font-size: 1.5rem;
+		font-weight: 600;
+		color: #60A5FA;
+	}
+
+	.stats-row {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 1rem;
+	}
+
+	.stat-pill {
+		background: rgba(17, 24, 39, 0.4);
+		backdrop-filter: blur(16px);
+		border: 1px solid rgba(255, 255, 255, 0.06);
+		border-radius: 12px;
+		padding: 1rem 1.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	.stat-pill .val {
+		font-size: 1.5rem;
+		font-weight: 600;
+		color: #F1F5F9;
+	}
+
+	.stat-pill .lbl {
+		font-size: 0.8rem;
+		color: #94A3B8;
+		font-weight: 450;
+	}
+
+	.stat-pill.pass .val { color: #34D399; }
+	.stat-pill.warn .val { color: #FBBF24; }
+	.stat-pill.fail .val { color: #FB7185; }
+
+	.card-sec-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+		padding-bottom: 1rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.card-sec-header h3 {
+		font-size: 1.1rem;
+		font-weight: 550;
+		color: #F1F5F9;
+	}
+
+	.tls-meta-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 1.25rem;
+	}
+
+	.meta-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.meta-lbl {
+		font-size: 0.72rem;
+		color: #64748B;
+		font-weight: 500;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.meta-val {
+		font-size: 0.88rem;
+		color: #E2E8F0;
+	}
+
+	.headers-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.cookie-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+		gap: 0.75rem;
+	}
+
+	.empty-state-box {
+		padding: 4rem 2rem;
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1rem;
+		color: #94A3B8;
+	}
+
+	.drawer-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+		padding-bottom: 1.5rem;
+		margin-bottom: 1.75rem;
+	}
+
+	.drawer-title {
+		font-size: 1.25rem;
+		font-weight: 550;
+		color: #F1F5F9;
+		margin: 0;
+	}
+
+	.drawer-body {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
 </style>
