@@ -2,63 +2,71 @@
 	import { page } from '$app/stores';
 	import '../app.css';
 	let { children } = $props();
+	let currentPath = $derived($page.url.pathname);
 </script>
 
-<div class="layout-container">
-	<aside class="sidebar">
-		<div class="sidebar-logo">
-			<span>Daedalus</span>
+<div class="daedalus-layout">
+	<!-- Aerospace Titanium Sidebar -->
+	<aside class="daedalus-sidebar">
+		<div class="brand-section">
+			<div class="brand-mark">D</div>
+			<div class="brand-info">
+				<span class="brand-name">Daedalus</span>
+				<span class="brand-tagline">Architect Engineering Suite</span>
+			</div>
 		</div>
-		<div style="margin-bottom: 2rem; color: var(--text-muted); font-size: 0.85rem; padding-left: 0.5rem;">
-			DevSecOps & Web Growth Suite
-		</div>
 
-		<nav class="nav-links">
-			<div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); padding: 0.5rem 0.5rem 0.25rem; font-weight: 700; letter-spacing: 0.05em;">Command & Overview</div>
-			<a href="/" class="nav-link" class:active={$page.url.pathname === '/'}>
-				<span>Overview & Cockpit</span>
+		<nav style="display: flex; flex-direction: column; overflow-y: auto; flex: 1;">
+			<div class="nav-group-title">Central Command</div>
+			<a href="/" class="nav-link-item" class:active={currentPath === '/'}>
+				<span>System Cockpit</span>
 			</a>
 
-			<div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); padding: 0.75rem 0.5rem 0.25rem; font-weight: 700; letter-spacing: 0.05em;">Security & Compliance</div>
-			<a href="/vulnerabilities" class="nav-link" class:active={$page.url.pathname.startsWith('/vulnerabilities')}>
-				<span>Vulnerability Radar</span>
+			<div class="nav-group-title">Security & Hardening</div>
+			<a href="/vulnerabilities" class="nav-link-item" class:active={currentPath.startsWith('/vulnerabilities')}>
+				<span>Vulnerability Matrix</span>
 			</a>
-			<a href="/web-audit" class="nav-link" class:active={$page.url.pathname.startsWith('/web-audit')}>
-				<span>Live Web DAST</span>
+			<a href="/web-audit" class="nav-link-item" class:active={currentPath.startsWith('/web-audit')}>
+				<span>Dynamic DAST Radar</span>
 			</a>
-			<a href="/controls" class="nav-link" class:active={$page.url.pathname.startsWith('/controls')}>
-				<span>ISO 27001 Controls</span>
+			<a href="/controls" class="nav-link-item" class:active={currentPath.startsWith('/controls')}>
+				<span>ISO 27001 Compliance</span>
 			</a>
-			<a href="/pipeline" class="nav-link" class:active={$page.url.pathname.startsWith('/pipeline')}>
-				<span>CI/CD Gateways</span>
+			<a href="/pipeline" class="nav-link-item" class:active={currentPath.startsWith('/pipeline')}>
+				<span>CI/CD Pipeline Gates</span>
 			</a>
-			<a href="/scans" class="nav-link" class:active={$page.url.pathname.startsWith('/scans')}>
-				<span>Security Scan Logs</span>
-			</a>
-
-			<div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); padding: 0.75rem 0.5rem 0.25rem; font-weight: 700; letter-spacing: 0.05em;">Technical SEO & Crawling</div>
-			<a href="/audit" class="nav-link" class:active={$page.url.pathname.startsWith('/audit')}>
-				<span>SEO Audit Report</span>
-			</a>
-			<a href="/history" class="nav-link" class:active={$page.url.pathname.startsWith('/history')}>
-				<span>SEO History</span>
-			</a>
-			<a href="/compare" class="nav-link" class:active={$page.url.pathname.startsWith('/compare')}>
-				<span>Competitor Compare</span>
+			<a href="/scans" class="nav-link-item" class:active={currentPath.startsWith('/scans')}>
+				<span>Security Audit Logs</span>
 			</a>
 
-			<div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); padding: 0.75rem 0.5rem 0.25rem; font-weight: 700; letter-spacing: 0.05em;">System & AI Vault</div>
-			<a href="/settings" class="nav-link" class:active={$page.url.pathname.startsWith('/settings')}>
-				<span>Settings & AI Vault</span>
+			<div class="nav-group-title">Web Visibility & Auditing</div>
+			<a href="/audit" class="nav-link-item" class:active={currentPath.startsWith('/audit')}>
+				<span>Site Architecture Audit</span>
+			</a>
+			<a href="/history" class="nav-link-item" class:active={currentPath.startsWith('/history')}>
+				<span>Audit Telemetry History</span>
+			</a>
+			<a href="/compare" class="nav-link-item" class:active={currentPath.startsWith('/compare')}>
+				<span>Comparative Intelligence</span>
+			</a>
+
+			<div class="nav-group-title">Configuration</div>
+			<a href="/settings" class="nav-link-item" class:active={currentPath.startsWith('/settings')}>
+				<span>Engine & AI Vault</span>
 			</a>
 		</nav>
 
-		<div style="margin-top: auto; padding: 1rem; border-top: 1px solid rgba(255,255,255,0.05); font-size: 0.8rem; color: var(--text-muted);">
-			Daedalus Unified Suite v1.0.0
+		<div style="padding-top: 1.25rem; border-top: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
+			<div style="display: flex; align-items: center; gap: 6px;">
+				<span style="display: inline-block; width: 6px; height: 6px; background-color: var(--accent-primary); border-radius: 50%;"></span>
+				<span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary);">DAEDALUS CORE</span>
+			</div>
+			<span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">v1.0</span>
 		</div>
 	</aside>
 
-	<main class="main-content">
+	<!-- Main Execution Viewport -->
+	<main class="main-viewport">
 		{@render children()}
 	</main>
 </div>
