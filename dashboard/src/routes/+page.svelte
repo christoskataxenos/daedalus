@@ -1,12 +1,25 @@
 <script lang="ts">
 	import { formatDateTime } from '$lib';
 
-	let projectPath = $state('/home/christos/devops/daedalus');
-	let targetUrl = $state('https://christoskataxenos.com');
-	let scanCategory = $state<'dual' | 'security' | 'seo'>('dual');
+	// Target Mode Selection
+	let targetType = $state<'local' | 'github' | 'live'>('local');
+
+	// Target Inputs
+	let localPath = $state('/home/christos/devops/daedalus');
+	let githubUrl = $state('https://github.com/christoskataxenos/daedalus');
+	let liveUrl = $state('https://christoskataxenos.com');
+
+	// Scan options
 	let selectedScanners = $state<string[]>(['trivy', 'semgrep', 'gitleaks', 'checkov']);
 	let maxPages = $state(50);
 	let renderJS = $state(false);
+
+	// Execution & Results State
+	let executing = $state(false);
+	let scanResults = $state<any | null>(null);
+	let liveAuditResult = $state<any | null>(null);
+	let errorMsg = $state('');
+	let successMsg = $state('');
 
 	// GUI Folder Browser State
 	let showBrowser = $state(false);
@@ -16,9 +29,17 @@
 	let browserLoading = $state(false);
 	let manualInputPath = $state('');
 
+	function toggleScanner(name: string) {
+		if (selectedScanners.includes(name)) {
+			selectedScanners = selectedScanners.filter(s => s !== name);
+		} else {
+			selectedScanners = [...selectedScanners, name];
+		}
+	}
+
 	async function openFolderBrowser() {
 		showBrowser = true;
-		await navigateFolder(projectPath || '/home/christos/devops');
+		await navigateFolder(localPath || '/home/christos/devops');
 	}
 
 	async function navigateFolder(path: string) {
@@ -40,109 +61,63 @@
 	}
 
 	function selectFolder(path: string) {
-		projectPath = path;
+		localPath = path;
 		showBrowser = false;
 	}
 
-	let executing = $state(false);
-	let result = $state<any | null>(null);
-	let errorMsg = $state('');
-	let successMsg = $state('');
-
-	let quickActions = [
-		{ label: 'Run Security SAST/SCA', desc: 'Scan codebase for CVEs, secrets, and IaC flaws', action: () => runAction('security') },
-		{ label: 'Run Technical SEO Crawl', desc: 'Audit link hierarchy, defect density, and metadata', action: () => runAction('seo') },
-		{ label: 'Enforce ISO 27001 Controls', desc: 'Apply automated evidence & verify 100% compliance', action: () => markAllControls() },
-		{ label: 'Live Web DAST Radar', desc: 'Inspect live HTTP security headers & SSL integrity', action: () => runAction('dast') }
-	];
-
-	function toggleScanner(name: string) {
-		if (selectedScanners.includes(name)) {
-			selectedScanners = selectedScanners.filter(s => s !== name);
-		} else {
-			selectedScanners = [...selectedScanners, name];
-		}
-	}
-
-	async function markAllControls() {
+	async function launchTargetScan() {
 		executing = true;
 		errorMsg = '';
 		successMsg = '';
-		try {
-			const res = await fetch('/api/v1/controls', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: 'all', status: 'implemented' })
-			});
-			if (!res.ok) throw new Error('Failed to update ISO controls');
-			successMsg = 'All 77 applicable ISO 27001 Annex A controls verified and marked 100% Implemented.';
-		} catch (e: any) {
-			errorMsg = e.message || 'Error enforcing controls';
-		} finally {
-			executing = false;
-		}
-	}
-
-	async function runAction(type: 'dual' | 'security' | 'seo' | 'dast') {
-		executing = true;
-		errorMsg = '';
-		successMsg = '';
-		result = null;
+		scanResults = null;
+		liveAuditResult = null;
 
 		try {
-			if (type === 'dual') {
-				const res = await fetch('/api/v1/audit', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({
-						project_path: projectPath,
-						target_url: targetUrl,
-						max_pages: maxPages
-					})
-				});
-				if (!res.ok) throw new Error('Dual audit failed');
-				result = await res.json();
-				successMsg = `Dual Audit Completed. Overall Rating: ${result.overall_grade} (${result.overall_score}/100)`;
-			} else if (type === 'security') {
+			if (targetType === 'local' || targetType === 'github') {
+				const target = targetType === 'local' ? localPath : githubUrl;
 				const res = await fetch('/api/v1/scans/run', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
-						project_path: projectPath,
+						project_path: target,
 						scanners: selectedScanners
 					})
 				});
-				if (!res.ok) throw new Error('Security scan failed');
+				if (!res.ok) throw new Error('Codebase security scan failed');
 				const data = await res.json();
-				result = data;
-				successMsg = `Security scan completed across ${selectedScanners.length} scanners.`;
-			} else if (type === 'seo') {
-				const res = await fetch('/api/v1/scan', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({
-						url: targetUrl,
-						max_pages: maxPages,
-						render_js: renderJS
+				scanResults = data.results || [];
+				
+				let totalFindings = 0;
+				for (const r of scanResults) {
+					totalFindings += (r.Findings ? r.Findings.length : 0);
+				}
+				successMsg = `Scan finished across ${selectedScanners.length} engines. Identified ${totalFindings} findings.`;
+			} else if (targetType === 'live') {
+				// Launch Technical SEO & Live Web DAST
+				const [seoRes, dastRes] = await Promise.all([
+					fetch('/api/v1/scan', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ url: liveUrl, max_pages: maxPages, render_js: renderJS })
+					}),
+					fetch('/api/v1/webaudit/scan', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ target_url: liveUrl })
 					})
-				});
-				if (!res.ok) throw new Error('SEO scan failed');
-				const data = await res.json();
-				successMsg = `SEO Crawler launched with Scan ID #${data.id}. Redirecting to report...`;
-				setTimeout(() => { window.location.href = `/audit?id=${data.id}`; }, 1200);
-			} else if (type === 'dast') {
-				const res = await fetch('/api/v1/webaudit/scan', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ target_url: targetUrl })
-				});
-				if (!res.ok) throw new Error('DAST scan failed');
-				const data = await res.json();
-				result = data;
-				successMsg = `Live Web DAST completed for ${targetUrl}.`;
+				]);
+
+				const seoData = seoRes.ok ? await seoRes.json() : null;
+				const dastData = dastRes.ok ? await dastRes.json() : null;
+
+				liveAuditResult = {
+					seo: seoData,
+					dast: dastData
+				};
+				successMsg = `Live analysis completed for ${liveUrl}.`;
 			}
 		} catch (err: any) {
-			errorMsg = err.message || 'Operation failed';
+			errorMsg = err.message || 'Inspection failed';
 		} finally {
 			executing = false;
 		}
@@ -153,59 +128,65 @@
 <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1.5rem;">
 	<div>
 		<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent-cyan); margin-bottom: 0.25rem; letter-spacing: 0.05em; text-transform: uppercase;">
-			Direct Command Center
+			Operations Command Center
 		</div>
 		<h1 style="font-size: 2.2rem; font-weight: 700; letter-spacing: -0.03em; margin: 0;">Daedalus Action Cockpit</h1>
 	</div>
 	<div style="display: flex; gap: 0.75rem; align-items: center;">
-		<span class="status-pill pass">NATIVE STANDALONE (:8000)</span>
+		<span class="status-pill pass">STANDALONE ENGINE (:8000)</span>
 	</div>
 </div>
 
-<!-- Primary Action Workspace (Direct Tooling) -->
-<div class="panel" style="margin-bottom: 2rem; background: var(--bg-panel);">
-	<div class="panel-header" style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
-		<div>
-			<h2 class="panel-title">Inspection & Audit Workspace</h2>
-			<p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
-				Configure targets and execute security, SEO, compliance, or dual inspection on the spot.
-			</p>
-		</div>
-		<div style="display: flex; gap: 0.5rem;">
-			<button class="btn-precision {scanCategory === 'dual' ? '' : 'btn-secondary'}" onclick={() => scanCategory = 'dual'}>Dual Audit</button>
-			<button class="btn-precision {scanCategory === 'security' ? '' : 'btn-secondary'}" onclick={() => scanCategory = 'security'}>Security Only</button>
-			<button class="btn-precision {scanCategory === 'seo' ? '' : 'btn-secondary'}" onclick={() => scanCategory = 'seo'}>SEO Only</button>
-		</div>
+<!-- Clear 3-Way Target Separation -->
+<div class="panel" style="margin-bottom: 2rem;">
+	<!-- Target Type Tabs -->
+	<div style="display: flex; gap: 0.75rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+		<button class="btn-precision {targetType === 'local' ? '' : 'btn-secondary'}" onclick={() => targetType = 'local'}>
+			Local Repository / Disk
+		</button>
+		<button class="btn-precision {targetType === 'github' ? '' : 'btn-secondary'}" onclick={() => targetType = 'github'}>
+			GitHub Remote Repo
+		</button>
+		<button class="btn-precision {targetType === 'live' ? '' : 'btn-secondary'}" onclick={() => targetType = 'live'}>
+			Live Web Target (URL)
+		</button>
 	</div>
 
-	<!-- Form inputs based on active mode -->
-	<div style="display: flex; flex-direction: column; gap: 1.5rem;">
-		<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
-			{#if scanCategory === 'dual' || scanCategory === 'security'}
-				<div>
-					<label for="project-path-ctl" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">Local Repository Directory</label>
-					<div style="display: flex; gap: 0.5rem;">
-						<input id="project-path-ctl" type="text" bind:value={projectPath} placeholder="/path/to/project" style="flex: 1;" />
-						<button type="button" class="btn-precision btn-secondary" onclick={openFolderBrowser} style="padding: 0.6rem 1rem;">
-							Browse...
-						</button>
-					</div>
+	<!-- Target Inputs & Configuration -->
+	<div style="display: flex; flex-direction: column; gap: 1.25rem;">
+		{#if targetType === 'local'}
+			<div>
+				<label for="local-path-in" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">
+					Local Project Directory (Filesystem, USB, NAS)
+				</label>
+				<div style="display: flex; gap: 0.5rem;">
+					<input id="local-path-in" type="text" bind:value={localPath} placeholder="/home/user/project or D:\projects\app" style="flex: 1; font-family: var(--font-mono);" />
+					<button type="button" class="btn-precision btn-secondary" onclick={openFolderBrowser} style="padding: 0.6rem 1.2rem;">
+						Browse Disk...
+					</button>
 				</div>
-			{/if}
+			</div>
+		{:else if targetType === 'github'}
+			<div>
+				<label for="github-url-in" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">
+					Remote GitHub Repository URL
+				</label>
+				<input id="github-url-in" type="url" bind:value={githubUrl} placeholder="https://github.com/organization/repo" style="width: 100%; font-family: var(--font-mono);" />
+			</div>
+		{:else if targetType === 'live'}
+			<div>
+				<label for="live-url-in" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">
+					Live Web Application Endpoint
+				</label>
+				<input id="live-url-in" type="url" bind:value={liveUrl} placeholder="https://mywebsite.com" style="width: 100%; font-family: var(--font-mono);" />
+			</div>
+		{/if}
 
-			{#if scanCategory === 'dual' || scanCategory === 'seo'}
-				<div style={scanCategory === 'seo' ? 'grid-column: 1 / -1;' : ''}>
-					<label for="target-url-ctl" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">Live Production Target Domain</label>
-					<input id="target-url-ctl" type="url" bind:value={targetUrl} placeholder="https://example.com" style="width: 100%;" />
-				</div>
-			{/if}
-		</div>
-
-		<!-- Fine-grained toggles -->
-		{#if scanCategory === 'security'}
+		<!-- Fine Grained Engine Options -->
+		{#if targetType === 'local' || targetType === 'github'}
 			<div style="background: var(--bg-surface); padding: 1rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-				<span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.75rem;">Select Active Scanning Engines:</span>
-				<div style="display: flex; gap: 1.25rem; flex-wrap: wrap;">
+				<span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.75rem;">Active Security Inspection Engines:</span>
+				<div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
 					{#each ['trivy', 'semgrep', 'gitleaks', 'checkov'] as sc}
 						<label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-family: var(--font-mono); cursor: pointer;">
 							<input type="checkbox" checked={selectedScanners.includes(sc)} onchange={() => toggleScanner(sc)} />
@@ -214,27 +195,26 @@
 					{/each}
 				</div>
 			</div>
-		{/if}
-
-		{#if scanCategory === 'seo'}
-			<div style="background: var(--bg-surface); padding: 1rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); display: flex; gap: 2rem; align-items: center;">
+		{:else if targetType === 'live'}
+			<div style="background: var(--bg-surface); padding: 1rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;">
 				<div>
-					<label for="max-pages-input" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-right: 0.5rem;">Max Crawl Pages:</label>
-					<input id="max-pages-input" type="number" bind:value={maxPages} min="1" max="1000" style="width: 100px;" />
+					<label for="pages-cnt" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-right: 0.5rem;">Crawl Depth (Max Pages):</label>
+					<input id="pages-cnt" type="number" bind:value={maxPages} min="1" max="500" style="width: 90px;" />
 				</div>
 				<label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
 					<input type="checkbox" bind:checked={renderJS} />
-					<span>Enable Headless JS Rendering</span>
+					<span>Enable Headless Chrome JS Rendering</span>
 				</label>
 			</div>
 		{/if}
 
-		<div style="display: flex; justify-content: flex-end; gap: 1rem; align-items: center;">
-			<button class="btn-precision" style="padding: 0.75rem 2rem; font-size: 0.95rem;" onclick={() => runAction(scanCategory)} disabled={executing}>
+		<!-- Launch Button & Messages -->
+		<div style="display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 0.5rem;">
+			<button class="btn-precision" style="padding: 0.75rem 2.2rem; font-size: 0.95rem;" onclick={launchTargetScan} disabled={executing}>
 				{#if executing}
-					<span class="spinner" style="margin-right: 0.5rem;"></span> Executing Inspection...
+					<span class="spinner" style="margin-right: 0.5rem;"></span> Running Analysis...
 				{:else}
-					Launch Inspection Job
+					Launch {targetType === 'local' ? 'Local Code' : targetType === 'github' ? 'GitHub' : 'Live Web'} Scan
 				{/if}
 			</button>
 		</div>
@@ -253,30 +233,101 @@
 	</div>
 </div>
 
-<!-- On-the-Spot Operations & Automation -->
-<div class="panel">
-	<div class="panel-header">
-		<div>
-			<h2 class="panel-title">On-the-Spot Quick Actions</h2>
-			<p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
-				One-click execution triggers for standard devops and compliance routines.
-			</p>
+<!-- Dedicated Results Output Section -->
+{#if scanResults && scanResults.length > 0}
+	<div class="panel" style="margin-bottom: 2rem;">
+		<div class="panel-header" style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+			<div>
+				<h2 class="panel-title">Inspection Results & Findings</h2>
+				<span style="font-size: 0.85rem; color: var(--text-secondary);">Direct output from {scanResults.length} scanning engines</span>
+			</div>
+		</div>
+
+		<div style="display: flex; flex-direction: column; gap: 1.5rem;">
+			{#each scanResults as res}
+				<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 1.25rem;">
+					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.75rem;">
+						<div style="display: flex; align-items: center; gap: 0.75rem;">
+							<span style="font-family: var(--font-mono); font-weight: 700; font-size: 1.05rem; color: var(--accent-cyan);">
+								{res.Scan.ScannerName.toUpperCase()}
+							</span>
+							<span class="status-pill {res.Scan.Status === 'passed' ? 'pass' : 'fail'}">
+								{res.Scan.Status.toUpperCase()}
+							</span>
+						</div>
+						<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary);">
+							C: {res.Scan.CriticalCount} | H: {res.Scan.HighCount} | M: {res.Scan.MediumCount} | L: {res.Scan.LowCount}
+						</div>
+					</div>
+
+					{#if !res.Findings || res.Findings.length === 0}
+						<div style="color: var(--accent-primary); font-size: 0.85rem; padding: 0.5rem 0;">
+							No vulnerabilities or security issues detected by {res.Scan.ScannerName}.
+						</div>
+					{:else}
+						<div style="display: flex; flex-direction: column; gap: 0.75rem;">
+							{#each res.Findings as f}
+								<div style="background: var(--bg-panel); border: 1px solid var(--border-subtle); padding: 0.85rem 1rem; border-radius: var(--radius-sm);">
+									<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.35rem;">
+										<div style="font-weight: 600; font-size: 0.9rem; color: var(--text-primary);">
+											{f.RuleID || f.Title}
+										</div>
+										<span class="status-pill {f.Severity === 'critical' || f.Severity === 'high' ? 'fail' : 'warning'}" style="font-size: 0.7rem;">
+											{f.Severity.toUpperCase()}
+										</span>
+									</div>
+									<div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.4rem;">
+										{f.Description || f.Message}
+									</div>
+									{#if f.FilePath}
+										<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-cyan);">
+											{f.FilePath}{f.StartLine ? `:${f.StartLine}` : ''}
+										</div>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/each}
 		</div>
 	</div>
+{:else if liveAuditResult}
+	<div class="panel" style="margin-bottom: 2rem;">
+		<div class="panel-header" style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+			<div>
+				<h2 class="panel-title">Live Target Audit Summary</h2>
+				<span style="font-size: 0.85rem; color: var(--text-secondary);">Direct analysis for {liveUrl}</span>
+			</div>
+		</div>
 
-	<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem;">
-		{#each quickActions as qa}
-			<button class="panel" style="text-align: left; background: var(--bg-surface); cursor: pointer; transition: border-color 0.15s; border: 1px solid var(--border-subtle);" onclick={qa.action} disabled={executing}>
-				<div style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem;">
-					{qa.label} &rarr;
+		{#if liveAuditResult.dast}
+			<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 1rem;">
+				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+					<h3 style="font-size: 1rem; font-weight: 700; margin: 0;">Live Security Radar (DAST)</h3>
+					<span class="status-pill pass">Grade: {liveAuditResult.dast.grade} ({liveAuditResult.dast.score}/100)</span>
 				</div>
-				<div style="font-size: 0.8rem; color: var(--text-secondary); line-height: 1.4;">
-					{qa.desc}
+				<div style="font-size: 0.85rem; color: var(--text-secondary);">
+					Passed Checks: {liveAuditResult.dast.passed_count} | Warnings: {liveAuditResult.dast.warning_count} | Failed: {liveAuditResult.dast.failed_count}
 				</div>
-			</button>
-		{/each}
+			</div>
+		{/if}
+
+		{#if liveAuditResult.seo}
+			<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 1.25rem;">
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div>
+						<h3 style="font-size: 1rem; font-weight: 700; margin: 0;">Technical SEO Crawler</h3>
+						<span style="font-size: 0.8rem; color: var(--text-secondary);">Job ID #{liveAuditResult.seo.id} is running in background.</span>
+					</div>
+					<a href={`/audit?id=${liveAuditResult.seo.id}`} class="btn-precision">
+						View Full Audit &rarr;
+					</a>
+				</div>
+			</div>
+		{/if}
 	</div>
-</div>
+{/if}
 
 <!-- GUI Folder Browser Modal -->
 {#if showBrowser}
@@ -287,7 +338,7 @@
 			<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.75rem;">
 				<div>
 					<h3 style="font-size: 1.15rem; font-weight: 700; margin: 0;">File System & Network Mount Browser</h3>
-					<span style="font-size: 0.8rem; color: var(--text-secondary);">Browse local repositories, NAS shares, and external volumes.</span>
+					<span style="font-size: 0.8rem; color: var(--text-secondary);">Browse local repositories, NAS shares, USB sticks, and external volumes.</span>
 				</div>
 				<button type="button" class="btn-precision btn-secondary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem;" onclick={() => showBrowser = false}>
 					Close
@@ -296,7 +347,7 @@
 
 			<!-- Direct Path Jump Bar -->
 			<form onsubmit={(e) => { e.preventDefault(); navigateFolder(manualInputPath); }} style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
-				<input type="text" bind:value={manualInputPath} placeholder="/path/to/directory or /mnt/nas" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem;" />
+				<input type="text" bind:value={manualInputPath} placeholder="/path/to/directory, /mnt/nas or E:\projects" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem;" />
 				<button type="submit" class="btn-precision btn-secondary" style="padding: 0.5rem 1rem;">Go &rarr;</button>
 			</form>
 
