@@ -84,6 +84,9 @@ func (s *Server) Start(port string) error {
 	mux.HandleFunc("/api/v1/ai/models", s.handleFetchAIModels)
 	mux.HandleFunc("/api/v1/ai/audit-report", s.handleAIAuditReport)
 
+	// File System Browser for Local Projects
+	mux.HandleFunc("/api/v1/fs/browse", s.handleFSBrowse)
+
 	// Embedded SvelteKit Master SPA
 	mux.HandleFunc("/", s.handleStatic)
 
@@ -581,4 +584,54 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	}
 	file.Close()
 	http.FileServer(http.FS(buildFS)).ServeHTTP(w, r)
+}
+
+func (s *Server) handleFSBrowse(w http.ResponseWriter, r *http.Request) {
+	reqPath := r.URL.Query().Get("path")
+	if reqPath == "" {
+		reqPath = s.baseDir
+		if reqPath == "" {
+			reqPath, _ = os.Getwd()
+		}
+	}
+
+	cleanPath := filepath.Clean(reqPath)
+	entries, err := os.ReadDir(cleanPath)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	type FolderItem struct {
+		Name  string `json:"name"`
+		Path  string `json:"path"`
+		IsDir bool   `json:"is_dir"`
+	}
+
+	var items []FolderItem
+	// Add parent directory navigation if not root
+	parent := filepath.Dir(cleanPath)
+	if parent != cleanPath {
+		items = append(items, FolderItem{
+			Name:  ".. (Up)",
+			Path:  parent,
+			IsDir: true,
+		})
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
+			items = append(items, FolderItem{
+				Name:  entry.Name(),
+				Path:  filepath.Join(cleanPath, entry.Name()),
+				IsDir: true,
+			})
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"current_path": cleanPath,
+		"items":        items,
+	})
 }
