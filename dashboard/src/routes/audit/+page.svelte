@@ -14,6 +14,7 @@
 
 	let scanId = $derived($page.url.searchParams.get('id'));
 	let auditData = $state<any>(null);
+	let availableScans = $state<any[]>([]);
 	let loading = $state(true);
 	let activeCategory = $state<string>('All Categories');
 	let activeSeverity = $state<string>('all');
@@ -36,14 +37,18 @@
 		async function loadAudit() {
 			try {
 				loading = true;
+				const allRes = await fetch('/api/v1/scan');
+				if (allRes.ok) {
+					const all = await allRes.json();
+					if (Array.isArray(all)) {
+						availableScans = all;
+					}
+				}
+
 				let targetId = scanId;
 				if (!targetId || targetId === 'undefined') {
-					const allRes = await fetch('/api/v1/scan');
-					if (allRes.ok) {
-						const allScans = await allRes.json();
-						if (Array.isArray(allScans) && allScans.length > 0) {
-							targetId = String(allScans[0].id);
-						}
+					if (availableScans.length > 0) {
+						targetId = String(availableScans[0].id);
 					}
 				}
 
@@ -272,7 +277,20 @@
 		<header class="audit-header">
 			<div>
 				<div class="meta-label">WEB INTELLIGENCE & ARCHITECTURE</div>
-				<h1 class="page-title">{auditData.domain}</h1>
+				<div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+					<h1 class="page-title">{auditData.domain}</h1>
+					{#if availableScans.length > 1}
+						<select 
+							value={auditData.id} 
+							onchange={(e) => window.location.href = `/audit?id=${(e.target as HTMLSelectElement).value}`}
+							style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-glass); color: var(--text-bright); border-radius: var(--radius-sm); padding: 0.35rem 0.75rem; font-size: 0.85rem; cursor: pointer;"
+						>
+							{#each availableScans as sc}
+								<option value={sc.id}>{sc.domain} (#{sc.id})</option>
+							{/each}
+						</select>
+					{/if}
+				</div>
 				<p class="page-subtitle">Audited {auditData.pages_crawled || 1} crawled page(s) on {formatDateTime(auditData.date)}</p>
 			</div>
 			<div class="header-actions">

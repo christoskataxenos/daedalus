@@ -37,7 +37,7 @@ type Server struct {
 }
 
 func NewUnifiedServer(baseDir string, dashFS embed.FS) (*Server, error) {
-	dikastisDBPath := filepath.Join(baseDir, "dikastis", ".dikastis", "dikastis.db")
+	dikastisDBPath := filepath.Join(baseDir, ".dikastis", "dikastis.db")
 	_ = os.MkdirAll(filepath.Dir(dikastisDBPath), 0755)
 
 	secDatabase, err := db.Open(dikastisDBPath)
@@ -574,6 +574,11 @@ func (s *Server) handleAIAuditReport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	apiKey := r.Header.Get("Authorization")
+	if apiKey == "" {
+		apiKey = os.Getenv("NVIDIA_API_KEY")
+	}
+
 	var req struct {
 		ScanID int    `json:"scan_id"`
 		Model  string `json:"model"`
@@ -596,12 +601,110 @@ func (s *Server) handleAIAuditReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reportChunk := fmt.Sprintf("### Technical SEO Audit Report for %s\n\n- **Audit Score:** %.1f/100 (Grade %s)\n- **Pages Crawled:** %d\n- **Total Identified Defects:** %d\n\n#### Directives for Remediation:\n1. Verify canonical URLs and mobile viewport meta tags across all crawled routes.\n2. Correct heading structure to ensure a single H1 tag per page.\n3. Implement missing structured data schema and Open Graph tags for search engine discoverability.\n", scan.Domain, scan.Score, scan.Grade, scan.PagesCrawled, len(findings))
+	// Categorize findings
+	categoryMap := make(map[string][]string)
+	for _, f := range findings {
+		categoryMap[f.Category] = append(categoryMap[f.Category], fmt.Sprintf("- **[%s] %s**: %s (Page: `%s`)", strings.ToUpper(f.Severity), f.CheckID, f.Message, f.PageURL))
+	}
 
-	for _, line := range strings.Split(reportChunk, "\n") {
+	if apiKey != "" {
+		if req.Model == "" {
+			req.Model = "meta/llama-3.3-70b-instruct"
+		}
+		var promptContent strings.Builder
+		promptContent.WriteString(fmt.Sprintf("You are a Principal SEO Architect and Web Performance Specialist. Generate an in-depth, executive-grade Technical SEO & Architecture Strategic Remediation Plan for `%s` (Score: %.1f/100, Grade: %s, Pages: %d, Total Findings: %d).\n\nKey Findings Inventory:\n", scan.Domain, scan.Score, scan.Grade, scan.PagesCrawled, len(findings)))
+		for cat, items := range categoryMap {
+			promptContent.WriteString(fmt.Sprintf("\n### Category: %s\n", strings.Title(cat)))
+			limit := 8
+			if len(items) < limit {
+				limit = len(items)
+			}
+			for i := 0; i < limit; i++ {
+				promptContent.WriteString(items[i] + "\n")
+			}
+			if len(items) > limit {
+				promptContent.WriteString(fmt.Sprintf("- ... and %d more in %s\n", len(items)-limit, cat))
+			}
+		}
+		promptContent.WriteString("\nProvide structured analysis with: 1) Executive Summary & Health Impact, 2) Critical Technical SEO Bottlenecks, 3) On-Page & Meta Tags Optimization, 4) Structured Data & Semantic HTML Blueprint, 5) Concrete Code/HTML Remediation Snippets, 6) Step-by-Step Priority Implementation Roadmap.")
+
+		reqBody, _ := json.Marshal(map[string]interface{}{
+			"model": req.Model,
+			"messages": []map[string]string{
+				{"role": "system", "content": "You are a world-class Web Architect and SEO Strategist. Provide meticulous, actionable, production-ready remediation guides."},
+				{"role": "user", "content": promptContent.String()},
+			},
+			"temperature": 0.3,
+			"max_tokens":  3000,
+			"stream":      false,
+		})
+		httpReq, _ := http.NewRequestWithContext(r.Context(), "POST", "https://integrate.api.nvidia.com/v1/chat/completions", bytes.NewBuffer(reqBody))
+		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+		httpReq.Header.Set("Content-Type", "application/json")
+		client := &http.Client{Timeout: 90 * time.Second}
+		resp, err := client.Do(httpReq)
+		if err == nil && resp.StatusCode == http.StatusOK {
+			defer resp.Body.Close()
+			var aiRes struct {
+				Choices []struct {
+					Message struct {
+						Content string `json:"content"`
+					} `json:"message"`
+				} `json:"choices"`
+			}
+			if json.NewDecoder(resp.Body).Decode(&aiRes) == nil && len(aiRes.Choices) > 0 {
+				for _, line := range strings.Split(aiRes.Choices[0].Message.Content, "\n") {
+					fmt.Fprintf(w, "data: %s\n\n", line)
+					flusher.Flush()
+					time.Sleep(10 * time.Millisecond)
+				}
+				fmt.Fprintf(w, "data: [DONE]\n\n")
+				flusher.Flush()
+				return
+			}
+		}
+	}
+
+	// Comprehensive structured fallback report
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("## Technical SEO & Web Architecture Master Plan\n\n"))
+	sb.WriteString(fmt.Sprintf("**Target Domain:** `%s` (`%s`)\n", scan.Domain, scan.URL))
+	sb.WriteString(fmt.Sprintf("**Health Score:** %.1f / 100 • **Grade:** `%s` • **Pages Crawled:** %d\n", scan.Score, scan.Grade, scan.PagesCrawled))
+	sb.WriteString(fmt.Sprintf("**Total Identified Issues:** %d (Critical: %d, High: %d, Medium: %d, Low: %d)\n\n", len(findings), scan.CriticalCount, scan.HighCount, scan.MediumCount, scan.LowCount))
+	sb.WriteString("---\n\n")
+
+	sb.WriteString("### 1. Executive Summary & Impact Analysis\n")
+	sb.WriteString(fmt.Sprintf("The automated spider audited %d page(s) across `%s`. The system detected architectural and semantic bottlenecks that impact search engine discoverability, Core Web Vitals, and indexation rates.\n\n", scan.PagesCrawled, scan.Domain))
+
+	sb.WriteString("### 2. Breakdown by Audit Category\n\n")
+	for cat, items := range categoryMap {
+		sb.WriteString(fmt.Sprintf("#### 📌 %s (%d issues)\n", strings.Title(cat), len(items)))
+		limit := 5
+		if len(items) < limit {
+			limit = len(items)
+		}
+		for i := 0; i < limit; i++ {
+			sb.WriteString(items[i] + "\n")
+		}
+		if len(items) > limit {
+			sb.WriteString(fmt.Sprintf("- *... and %d additional %s issues*\n", len(items)-limit, cat))
+		}
+		sb.WriteString("\n")
+	}
+
+	sb.WriteString("### 3. Step-by-Step Strategic Remediation Directives\n\n")
+	sb.WriteString("1. **Canonicalization & Mobile Viewport:** Ensure all template headers declare `<link rel=\"canonical\" href=\"...\" />` and `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />`.\n")
+	sb.WriteString("2. **Heading & Semantic Hierarchy:** Guarantee exactly one `<h1>` per page. Avoid jumping heading levels (`h1` to `h3`).\n")
+	sb.WriteString("3. **Structured Data Schemas:** Deploy JSON-LD Schema (`WebSite`, `Organization`, `Article`) to unlock rich snippet results.\n")
+	sb.WriteString("4. **Open Graph & Social Cards:** Implement complete `og:title`, `og:description`, `og:image`, and `twitter:card` tags.\n")
+	sb.WriteString("5. **Link Hygiene & Security:** Add `rel=\"noopener noreferrer\"` on all external anchor tags.\n\n")
+
+	sb.WriteString("```html\n<!-- Recommended Standard Head Blueprint -->\n<link rel=\"canonical\" href=\"https://christoskataxenos.com/\" />\n<meta property=\"og:type\" content=\"website\" />\n<meta property=\"og:title\" content=\"Christos Kataxenos | Portfolio & Articles\" />\n<meta property=\"og:description\" content=\"Full-stack engineering, DevOps architecture and security systems.\" />\n<script type=\"application/ld+json\">\n{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"WebSite\",\n  \"url\": \"https://christoskataxenos.com\",\n  \"name\": \"Christos Kataxenos\"\n}\n</script>\n```\n")
+
+	for _, line := range strings.Split(sb.String(), "\n") {
 		fmt.Fprintf(w, "data: %s\n\n", line)
 		flusher.Flush()
-		time.Sleep(30 * time.Millisecond)
+		time.Sleep(15 * time.Millisecond)
 	}
 	fmt.Fprintf(w, "data: [DONE]\n\n")
 	flusher.Flush()
@@ -652,7 +755,37 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 		for _, page := range pages {
 			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeOnPage(page).Findings...)
 			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeTechnical(page).Findings...)
+			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeStructured(page).Findings...)
+			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeLinks(page).Findings...)
 		}
+
+		critical, high, medium, low, info := 0, 0, 0, 0, 0
+		var dbFindings []seoDb.Finding
+		for _, f := range totalFindings {
+			dbFindings = append(dbFindings, seoDb.Finding{
+				ScanID:     scanID,
+				Category:   f.Category,
+				CheckID:    f.CheckID,
+				Severity:   f.Severity,
+				PageURL:    f.PageURL,
+				Element:    f.Element,
+				Message:    f.Message,
+				Suggestion: f.Suggestion,
+			})
+			switch f.Severity {
+			case seoAnalyzer.SeverityCritical:
+				critical++
+			case seoAnalyzer.SeverityHigh:
+				high++
+			case seoAnalyzer.SeverityMedium:
+				medium++
+			case seoAnalyzer.SeverityLow:
+				low++
+			case seoAnalyzer.SeverityInfo:
+				info++
+			}
+		}
+
 		calcScore, grade := seoAnalyzer.CalculateScore(totalFindings, len(pages))
 		seoScore = calcScore
 		seoGrade = grade
@@ -664,8 +797,14 @@ func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
 			Grade:         grade,
 			PagesCrawled:  len(pages),
 			FindingsCount: len(totalFindings),
+			CriticalCount: critical,
+			HighCount:     high,
+			MediumCount:   medium,
+			LowCount:      low,
+			InfoCount:     info,
 			CompletedAt:   &now,
 		})
+		s.seoDB.SaveFindings(r.Context(), dbFindings)
 	}
 
 	overall := (secScore + seoScore) / 2.0
@@ -701,6 +840,11 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `<!DOCTYPE html><html><body><h1>Daedalus Unified Suite</h1></body></html>`)
 		return
 	}
+
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
+
 	path := r.URL.Path
 	if path == "/" {
 		path = "/index.html"
@@ -769,14 +913,12 @@ func (s *Server) handleFSBrowse(w http.ResponseWriter, r *http.Request) {
 		// Linux / Unix / macOS Dynamic Removable Mount Detection (USB, SD cards, External Drives)
 		userHome, _ := os.UserHomeDir()
 		bookmarks = []Bookmark{
-			{Name: "DevOps Workspace", Path: "/home/christos/devops"},
 			{Name: "Home Directory (~)", Path: userHome},
 		}
 
 		// Dynamically scan for active USB / SD card mounts in /media/$USER, /media, /run/media/$USER
 		mediaPaths := []string{
 			filepath.Join("/media", os.Getenv("USER")),
-			"/media/christos",
 			"/media",
 			filepath.Join("/run/media", os.Getenv("USER")),
 			"/mnt",

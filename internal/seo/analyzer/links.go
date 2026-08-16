@@ -2,6 +2,7 @@ package analyzer
 
 import (
 	"bytes"
+	"net/url"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -44,12 +45,18 @@ func AnalyzeLinks(page *crawler.CrawledPage) CheckResult {
 		}
 
 		// Check for external links without rel attributes
-		if strings.HasPrefix(href, "http") && !strings.HasPrefix(href, page.URL[:strings.Index(page.URL[8:], "/")+8]) && rel == "" {
-			findings = append(findings, Finding{
-				Category: "links", CheckID: "external_no_rel", Severity: SeverityLow,
-				PageURL: page.URL, Element: href, Message: "External link missing rel attribute",
-				Suggestion: "Add rel=\"noopener noreferrer\" to external links for security. Consider nofollow for untrusted links.",
-			})
+		pageHost := ""
+		if pu, err := url.Parse(page.URL); err == nil {
+			pageHost = pu.Host
+		}
+		if strings.HasPrefix(href, "http") && pageHost != "" && rel == "" {
+			if lu, err := url.Parse(href); err == nil && lu.Host != "" && lu.Host != pageHost {
+				findings = append(findings, Finding{
+					Category: "links", CheckID: "external_no_rel", Severity: SeverityLow,
+					PageURL: page.URL, Element: href, Message: "External link missing rel attribute",
+					Suggestion: "Add rel=\"noopener noreferrer\" to external links for security. Consider nofollow for untrusted links.",
+				})
+			}
 		}
 	})
 

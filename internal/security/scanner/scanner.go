@@ -24,9 +24,9 @@ type Scanner interface {
 
 // ScanResult holds the result of a scan
 type ScanResult struct {
-	Scan     *models.Scan
-	Findings []models.Finding
-	RawPath  string
+	Scan     *models.Scan     `json:"scan"`
+	Findings []models.Finding `json:"findings"`
+	RawPath  string           `json:"raw_path"`
 }
 
 // BaseScanner provides common functionality

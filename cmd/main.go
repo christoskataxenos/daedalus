@@ -6,7 +6,6 @@ import (
 	"log"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 
 	"github.com/christoskataxenos/daedalus"
@@ -21,13 +20,9 @@ func main() {
 	args := flag.Args()
 
 	if *baseDir == "" {
-		// Default to parent directory of current executable or /home/christos/devops
+		// Default to current working directory
 		cwd, _ := os.Getwd()
-		if filepath.Base(cwd) == "daedalus" {
-			*baseDir = filepath.Dir(cwd)
-		} else {
-			*baseDir = cwd
-		}
+		*baseDir = cwd
 	}
 
 	server, err := api.NewUnifiedServer(*baseDir, daedalus.DashboardFS)

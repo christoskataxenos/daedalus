@@ -103,18 +103,25 @@ func AnalyzeTechnical(page *crawler.CrawledPage) CheckResult {
 			}
 		})
 
-		doc.Find("script[src]").Each(func(i int, s *goquery.Selection) {
+		// Check for render-blocking scripts in <head>
+		var renderBlockingScripts []string
+		doc.Find("head script[src]").Each(func(i int, s *goquery.Selection) {
 			src, _ := s.Attr("src")
 			deferAttr, _ := s.Attr("defer")
 			asyncAttr, _ := s.Attr("async")
-			if deferAttr == "" && asyncAttr == "" {
-				findings = append(findings, Finding{
-					Category: "performance", CheckID: "render_blocking_js", Severity: SeverityMedium,
-					PageURL: page.URL, Element: src, Message: "Render-blocking JavaScript detected",
-					Suggestion: "Add defer or async attribute to script tags. Move non-critical scripts to end of body.",
-				})
+			scriptType, _ := s.Attr("type")
+			// type="module" is deferred by default in modern browsers
+			if deferAttr == "" && asyncAttr == "" && scriptType != "module" {
+				renderBlockingScripts = append(renderBlockingScripts, src)
 			}
 		})
+		if len(renderBlockingScripts) > 0 {
+			findings = append(findings, Finding{
+				Category: "performance", CheckID: "render_blocking_js", Severity: SeverityLow,
+				PageURL: page.URL, Element: strings.Join(renderBlockingScripts, ", "), Message: "Render-blocking JavaScript in <head>",
+				Suggestion: "Add defer, async, or type=\"module\" to scripts in <head>, or move them to the end of <body>.",
+			})
+		}
 
 		// Content Quality checks
 		// Check word count

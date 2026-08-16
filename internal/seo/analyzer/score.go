@@ -35,18 +35,18 @@ func CalculateScore(findings []Finding, pagesCrawled int) (float64, string) {
 	mediumDensity := mediumCount / pages
 	lowDensity := lowCount / pages
 
-	// Penalties scaled per page density:
-	// - Critical (e.g. noindex): up to 40 pts max
-	// - High (e.g. missing H1, broken links): up to 25 pts max
-	// - Medium (e.g. meta desc length, missing canonical): up to 20 pts max
-	// - Low (e.g. JSON-LD, OG tags): up to 10 pts max
-	deductions := (criticalDensity * 25.0) + (highDensity * 12.0) + (mediumDensity * 4.0) + (lowDensity * 1.5)
+	// Penalties scaled per page density (standard SEO audit calibration):
+	// - Critical (e.g. site down, noindex): 20 pts per occurrence
+	// - High (e.g. missing title/H1): 6 pts
+	// - Medium (e.g. missing canonical, missing meta desc, thin content): 2.5 pts
+	// - Low (e.g. json-ld, alt tag, render-blocking hints): 0.8 pts
+	deductions := (criticalDensity * 20.0) + (highDensity * 6.0) + (mediumDensity * 2.5) + (lowDensity * 0.8)
 
 	score := 100.0 - deductions
 
 	// Clamp bounds
-	if score < 15.0 {
-		score = 15.0
+	if score < 20.0 {
+		score = 20.0
 	}
 	if score > 100.0 {
 		score = 100.0
@@ -56,16 +56,10 @@ func CalculateScore(findings []Finding, pagesCrawled int) (float64, string) {
 
 	grade := "F"
 	switch {
-	case score >= 95:
-		grade = "A+"
 	case score >= 90:
 		grade = "A"
-	case score >= 85:
-		grade = "B+"
 	case score >= 80:
 		grade = "B"
-	case score >= 75:
-		grade = "C+"
 	case score >= 70:
 		grade = "C"
 	case score >= 55:

@@ -1,6 +1,7 @@
 package crawler
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -19,21 +20,47 @@ type CrawledPage struct {
 }
 
 func Crawl(seedURL string, maxPages int, renderJS bool) ([]*CrawledPage, error) {
-	u, err := url.Parse(seedURL)
+	// Pre-resolve initial redirects (e.g. github.io -> custom domain)
+	resolvedURL := seedURL
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+	}
+	if getResp, err := client.Get(seedURL); err == nil && getResp.Request != nil && getResp.Request.URL != nil {
+		resolvedURL = getResp.Request.URL.String()
+		getResp.Body.Close()
+	}
+
+	u, err := url.Parse(resolvedURL)
 	if err != nil {
 		return nil, err
 	}
-	domain := u.Host
-	apexDomain := strings.TrimPrefix(domain, "www.")
-	wwwDomain := "www." + apexDomain
+	initialHost := u.Host
+	allowedHosts := make(map[string]bool)
+	var allowedDomainsList []string
+	registerHost := func(h string) {
+		if h == "" {
+			return
+		}
+		apex := strings.TrimPrefix(h, "www.")
+		for _, domain := range []string{h, apex, "www." + apex} {
+			if !allowedHosts[domain] {
+				allowedHosts[domain] = true
+				allowedDomainsList = append(allowedDomainsList, domain)
+			}
+		}
+	}
+	registerHost(initialHost)
+	if origU, err := url.Parse(seedURL); err == nil {
+		registerHost(origU.Host)
+	}
 
 	c := colly.NewCollector(
-		colly.AllowedDomains(domain, apexDomain, wwwDomain),
+		colly.AllowedDomains(allowedDomainsList...),
 		colly.MaxDepth(3),
 		colly.UserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 (compatible; ArachneSEO/1.0; +https://github.com/christoskataxenos/arachne)"),
 		colly.IgnoreRobotsTxt(),
 	)
-	c.SetRequestTimeout(10 * time.Second)
+	c.SetRequestTimeout(15 * time.Second)
 	
 	if maxPages <= 0 {
 		maxPages = 50
@@ -53,15 +80,24 @@ func Crawl(seedURL string, maxPages int, renderJS bool) ([]*CrawledPage, error) 
 			headers[k] = strings.Join(v, ", ")
 		}
 
+		startTime, ok := r.Ctx.GetAny("start_time").(time.Time)
+		respTime := 100 * time.Millisecond
+		if ok {
+			respTime = time.Since(startTime)
+		}
+
 		page := &CrawledPage{
 			URL:          r.Request.URL.String(),
 			StatusCode:   r.StatusCode,
 			HTML:         r.Body,
 			Headers:      headers,
-			ResponseTime: time.Since(r.Ctx.GetAny("start_time").(time.Time)),
+			ResponseTime: respTime,
 		}
 		
-		if original := r.Ctx.Get("original_url"); r.Request.URL.String() != original {
+		// Register final redirected host so links on that page are followed
+		registerHost(r.Request.URL.Host)
+
+		if original := r.Ctx.Get("original_url"); original != "" && r.Request.URL.String() != original {
 			page.RedirectChain = append(page.RedirectChain, original, r.Request.URL.String())
 		}
 
@@ -89,9 +125,8 @@ func Crawl(seedURL string, maxPages int, renderJS bool) ([]*CrawledPage, error) 
 		parsedLink.Fragment = ""
 		cleanLink := parsedLink.String()
 
-		// Only visit links from the same domain
-		linkHost := parsedLink.Host
-		if linkHost != domain && linkHost != apexDomain && linkHost != wwwDomain {
+		// Only visit links from registered allowed hosts
+		if !allowedHosts[parsedLink.Host] {
 			return
 		}
 
@@ -104,13 +139,19 @@ func Crawl(seedURL string, maxPages int, renderJS bool) ([]*CrawledPage, error) 
 	c.OnRequest(func(r *colly.Request) {
 		if len(pages) >= maxPages {
 			r.Abort()
+			return
 		}
 		r.Ctx.Put("start_time", time.Now())
 		r.Ctx.Put("original_url", r.URL.String())
 		r.Ctx.Put("links", []string{})
 	})
+
+	c.OnError(func(r *colly.Response, err error) {
+		// Log but do not fail entire crawler if single subpage 404s
+	})
 	
 	visited[seedURL] = true
-	err = c.Visit(seedURL)
+	visited[resolvedURL] = true
+	err = c.Visit(resolvedURL)
 	return pages, err
 }

@@ -4,10 +4,10 @@
 	// Target Mode Selection
 	let targetType = $state<'local' | 'github' | 'live'>('local');
 
-	// Target Inputs
-	let localPath = $state('/home/christos/devops/daedalus');
-	let githubUrl = $state('https://github.com/christoskataxenos/daedalus');
-	let liveUrl = $state('https://christoskataxenos.com');
+	// Target Inputs - use sensible defaults that work for any user
+	let localPath = $state(import.meta.env.VITE_DEFAULT_LOCAL_PATH || '');
+	let githubUrl = $state(import.meta.env.VITE_DEFAULT_GITHUB_URL || '');
+	let liveUrl = $state(import.meta.env.VITE_DEFAULT_LIVE_URL || '');
 
 	// Scan options
 	let selectedScanners = $state<string[]>(['trivy', 'semgrep', 'gitleaks', 'checkov']);
@@ -24,13 +24,21 @@
 	// Slide-over drawer state for detailed findings
 	let activeDetailFinding = $state<any | null>(null);
 
-	// GUI Folder Browser State
+	// GUI Folder Browser State - use current working directory as default
 	let showBrowser = $state(false);
-	let browserCurrentPath = $state('/home/christos/devops');
+	let browserCurrentPath = $state('');
 	let browserItems = $state<{ name: string; path: string; is_dir: boolean }[]>([]);
 	let browserBookmarks = $state<{ name: string; path: string }[]>([]);
 	let browserLoading = $state(false);
 	let manualInputPath = $state('');
+
+	// Initialize browser path to current working directory
+	$effect(() => {
+		if (!browserCurrentPath) {
+			// Default to a reasonable starting point - try to use project root
+			browserCurrentPath = '/';
+		}
+	});
 
 	function toggleScanner(name: string) {
 		if (selectedScanners.includes(name)) {
@@ -42,7 +50,7 @@
 
 	async function openFolderBrowser() {
 		showBrowser = true;
-		await navigateFolder(localPath || '/home/christos/devops');
+		await navigateFolder(localPath || '/');
 	}
 
 	async function navigateFolder(path: string) {
@@ -92,7 +100,8 @@
 				
 				let totalFindings = 0;
 				for (const r of scanResults) {
-					totalFindings += (r.Findings ? r.Findings.length : 0);
+					const list = r.findings || r.Findings || [];
+					totalFindings += list.length;
 				}
 				successMsg = `Scan finished across ${selectedScanners.length} engines. Identified ${totalFindings} findings.`;
 			} else if (targetType === 'live') {
@@ -276,20 +285,20 @@
 
 				<!-- SEO Scorecard -->
 				{#if liveAuditResult.seo}
-					<div class="score-card-horizontal">
+					<a href="/audit?id={liveAuditResult.seo.id}" class="score-card-horizontal" style="text-decoration: none; cursor: pointer; transition: transform 0.15s ease;" onmouseenter={(e) => e.currentTarget.style.transform = 'translateY(-2px)'} onmouseleave={(e) => e.currentTarget.style.transform = 'none'}>
 						<div style="display: flex; align-items: center; gap: 1.25rem;">
 							<div style="width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; font-weight: 500; color: {getScoreColor(liveAuditResult.seo.score || 0)}; background: rgba(255, 255, 255, 0.02); border: 2px solid {getScoreColor(liveAuditResult.seo.score || 0)}; box-shadow: 0 0 24px -4px {getScoreColor(liveAuditResult.seo.score || 0)};">
 								{liveAuditResult.seo.grade || (liveAuditResult.seo.score >= 90 ? 'A' : liveAuditResult.seo.score >= 75 ? 'B' : 'C')}
 							</div>
 							<div>
 								<div style="font-size: 0.95rem; font-weight: 450; color: var(--text-bright);">Web Architecture & SEO</div>
-								<div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; font-weight: 300;">Score: {Math.round(liveAuditResult.seo.score || 0)}/100</div>
+								<div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; font-weight: 300;">Score: {Math.round(liveAuditResult.seo.score || 0)}/100 • <span style="color: #60A5FA;">View Full Audit &rarr;</span></div>
 							</div>
 						</div>
 						<div style="display: flex; gap: 6px;">
 							<span class="status-badge warn">{liveAuditResult.seo.findings_count || 0} issues</span>
 						</div>
-					</div>
+					</a>
 				{/if}
 			</div>
 		</div>
@@ -305,25 +314,31 @@
 
 			<div style="display: flex; flex-direction: column; gap: 0.65rem;">
 				{#each scanResults as engineResult}
-					{#if engineResult.Findings && engineResult.Findings.length > 0}
-						{#each engineResult.Findings as finding}
+					{@const findingsList = engineResult.findings || engineResult.Findings || []}
+					{#if findingsList && findingsList.length > 0}
+						{#each findingsList as finding}
+							{@const sev = (finding.severity || finding.Severity || 'low').toLowerCase()}
+							{@const rule = finding.rule_id || finding.RuleID || finding.RuleId || 'Vulnerability'}
+							{@const file = finding.file_path || finding.FilePath || finding.File || 'Repository root'}
+							{@const line = finding.line_start || finding.LineStart}
+							{@const engineName = engineResult.scan?.tool_name || engineResult.scan?.ScannerName || engineResult.Scan?.ScannerName || engineResult.Scan?.ToolName || 'Scanner'}
 							<div 
 								class="finding-row"
-								onclick={() => activeDetailFinding = { finding, engine: engineResult.Scan.ScannerName }}
+								onclick={() => activeDetailFinding = { finding, engine: engineName }}
 							>
 								<div style="display: flex; align-items: center; gap: 1rem;">
-									<span class="status-badge {finding.Severity === 'critical' || finding.Severity === 'high' ? 'fail' : finding.Severity === 'medium' ? 'warn' : 'pass'}">
-										{finding.Severity}
+									<span class="status-badge {sev === 'critical' || sev === 'high' ? 'fail' : sev === 'medium' ? 'warn' : 'pass'}">
+										{sev}
 									</span>
 									<div>
-										<div style="font-size: 0.88rem; font-weight: 450; color: var(--text-bright);">{finding.RuleID || finding.RuleId || 'Vulnerability'}</div>
+										<div style="font-size: 0.88rem; font-weight: 450; color: var(--text-bright);">{rule}</div>
 										<div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px;">
-											{finding.FilePath || finding.File}:{finding.LineStart || 1}
+											{file}{line ? `:${line}` : ''}
 										</div>
 									</div>
 								</div>
 								<div style="display: flex; align-items: center; gap: 1rem;">
-									<span style="font-size: 0.75rem; color: var(--text-faint); font-family: var(--font-mono);">{engineResult.Scan.ScannerName}</span>
+									<span style="font-size: 0.75rem; color: var(--text-faint); font-family: var(--font-mono);">{engineName}</span>
 									<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--text-muted);"><polyline points="9 18 15 12 9 6"></polyline></svg>
 								</div>
 							</div>
@@ -337,15 +352,22 @@
 
 <!-- Slide-over Drawer for Finding Details -->
 {#if activeDetailFinding}
+	{@const f = activeDetailFinding.finding}
+	{@const fSev = (f.severity || f.Severity || 'low').toLowerCase()}
+	{@const fRule = f.rule_id || f.RuleID || f.RuleId || 'Vulnerability'}
+	{@const fFile = f.file_path || f.FilePath || f.File || ''}
+	{@const fLine = f.line_start ?? f.LineStart ?? 1}
+	{@const fMsg = f.message || f.Message || 'No description provided.'}
+	{@const fCode = f.code_snippet || f.CodeSnippet}
 	<div class="slideover-overlay" onclick={() => activeDetailFinding = null}>
 		<div class="slideover-panel" onclick={(e) => e.stopPropagation()}>
 			<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 1.5rem; margin-bottom: 1.75rem;">
 				<div>
-					<span class="status-badge {activeDetailFinding.finding.Severity === 'critical' || activeDetailFinding.finding.Severity === 'high' ? 'fail' : 'warn'}">
-						{activeDetailFinding.finding.Severity}
+					<span class="status-badge {fSev === 'critical' || fSev === 'high' ? 'fail' : 'warn'}">
+						{fSev}
 					</span>
 					<h3 style="font-size: 1.2rem; font-weight: 450; color: var(--text-bright); margin-top: 0.6rem;">
-						{activeDetailFinding.finding.RuleID || activeDetailFinding.finding.RuleId}
+						{fRule}
 					</h3>
 				</div>
 				<button class="btn-secondary-glass" onclick={() => activeDetailFinding = null}>✕</button>
@@ -355,21 +377,21 @@
 				<div>
 					<div style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.4rem; letter-spacing: 0.06em;">Location</div>
 					<div style="font-family: var(--font-mono); font-size: 0.84rem; color: var(--text-bright); background: rgba(15, 23, 42, 0.5); padding: 0.75rem 1rem; border-radius: var(--radius-sm);">
-						{activeDetailFinding.finding.FilePath || activeDetailFinding.finding.File}:{activeDetailFinding.finding.LineStart || 1}
+						{fFile}:{fLine}
 					</div>
 				</div>
 
 				<div>
 					<div style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.4rem; letter-spacing: 0.06em;">Description</div>
 					<p style="font-size: 0.9rem; color: var(--text-main); line-height: 1.65; font-weight: 300;">
-						{activeDetailFinding.finding.Message || 'No description provided.'}
+						{fMsg}
 					</p>
 				</div>
 
-				{#if activeDetailFinding.finding.CodeSnippet}
+				{#if fCode}
 					<div>
 						<div style="font-size: 0.72rem; font-weight: 500; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.4rem; letter-spacing: 0.06em;">Code Snippet</div>
-						<pre style="font-family: var(--font-mono); font-size: 0.8rem; background: rgba(15, 23, 42, 0.5); padding: 1rem; border-radius: var(--radius-sm); overflow-x: auto; color: var(--text-bright);"><code>{activeDetailFinding.finding.CodeSnippet}</code></pre>
+						<pre style="font-family: var(--font-mono); font-size: 0.8rem; background: rgba(15, 23, 42, 0.5); padding: 1rem; border-radius: var(--radius-sm); overflow-x: auto; color: var(--text-bright);"><code>{fCode}</code></pre>
 					</div>
 				{/if}
 			</div>

@@ -185,7 +185,7 @@ func (db *DB) GetFindingsByScanID(ctx context.Context, scanID int) ([]Finding, e
 	}
 	defer rows.Close()
 
-	var findings []Finding
+	findings := []Finding{}
 	for rows.Next() {
 		var f Finding
 		err := rows.Scan(&f.ID, &f.ScanID, &f.Category, &f.CheckID, &f.Severity, &f.PageURL, &f.Element, &f.Message, &f.Suggestion, &f.CreatedAt)
@@ -205,7 +205,7 @@ func (db *DB) GetScans(ctx context.Context) ([]Scan, error) {
 	}
 	defer rows.Close()
 
-	var scans []Scan
+	scans := []Scan{}
 	for rows.Next() {
 		var s Scan
 		var completedAt sql.NullTime
