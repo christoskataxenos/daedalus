@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -606,17 +607,39 @@ func (s *Server) handleFSBrowse(w http.ResponseWriter, r *http.Request) {
 
 	var items []FolderItem
 
-	// Standard Quick Access Roots & Network Mounts (NAS)
 	type Bookmark struct {
 		Name string `json:"name"`
 		Path string `json:"path"`
 	}
-	bookmarks := []Bookmark{
-		{Name: "DevOps Workspace", Path: "/home/christos/devops"},
-		{Name: "Home Directory (~)", Path: "/home/christos"},
-		{Name: "NAS & Network Mounts (/mnt)", Path: "/mnt"},
-		{Name: "External Media (/media)", Path: "/media"},
-		{Name: "Root Filesystem (/)", Path: "/"},
+
+	// Detect OS and provide appropriate root mounts & drives
+	var bookmarks []Bookmark
+	if runtime.GOOS == "windows" {
+		// Detect available Windows Drives (C:\, D:\, E:\, Z:\ for NAS)
+		for _, drive := range []string{"C", "D", "E", "F", "G", "Z"} {
+			drivePath := drive + `:\`
+			if _, err := os.Stat(drivePath); err == nil {
+				label := fmt.Sprintf("Local Disk (%s:)", drive)
+				if drive == "Z" || drive == "N" {
+					label = fmt.Sprintf("Network Share / NAS (%s:)", drive)
+				}
+				bookmarks = append(bookmarks, Bookmark{Name: label, Path: drivePath})
+			}
+		}
+		userHome, _ := os.UserHomeDir()
+		if userHome != "" {
+			bookmarks = append([]Bookmark{{Name: "User Profile", Path: userHome}}, bookmarks...)
+		}
+	} else {
+		// Linux / Unix / macOS Mounts
+		userHome, _ := os.UserHomeDir()
+		bookmarks = []Bookmark{
+			{Name: "DevOps Workspace", Path: "/home/christos/devops"},
+			{Name: "Home Directory (~)", Path: userHome},
+			{Name: "NAS & Network Mounts (/mnt)", Path: "/mnt"},
+			{Name: "External Media (/media)", Path: "/media"},
+			{Name: "Root Filesystem (/)", Path: "/"},
+		}
 	}
 
 	// Add parent directory navigation if not at filesystem root
