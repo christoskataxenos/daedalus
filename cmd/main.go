@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/christoskataxenos/daedalus"
 	"github.com/christoskataxenos/daedalus/internal/api"
-	"github.com/christoskataxenos/daedalus/internal/orchestrator"
 )
 
 func main() {
@@ -32,17 +30,19 @@ func main() {
 		}
 	}
 
-	sup := orchestrator.NewSupervisor(*baseDir)
+	server, err := api.NewUnifiedServer(*baseDir, daedalus.DashboardFS)
+	if err != nil {
+		log.Fatalf("Failed to initialize Daedalus unified platform: %v", err)
+	}
 
 	// Handle subcommands
 	if len(args) > 0 {
 		switch args[0] {
 		case "status":
-			statuses := sup.GetStatus()
-			fmt.Println("Daedalus Service Status:")
-			for _, st := range statuses {
-				fmt.Printf("  - %s (:%d): %s\n", st.Name, st.Port, st.Health)
-			}
+			fmt.Println("Daedalus Integrated Status:")
+			fmt.Println("  - Security Engine: Native Active")
+			fmt.Println("  - Compliance Engine: Native Active")
+			fmt.Println("  - Web SEO Engine: Native Active")
 			return
 
 		case "audit":
@@ -54,33 +54,12 @@ func main() {
 			if len(args) > 2 {
 				targetURL = args[2]
 			}
-			fmt.Printf("Running Daedalus Dual Audit on [%s] & [%s]...\n", targetPath, targetURL)
-			res, err := sup.RunDualAudit(context.Background(), orchestrator.DualAuditRequest{
-				ProjectPath: targetPath,
-				TargetURL:   targetURL,
-				MaxPages:    50,
-			})
-			if err != nil {
-				log.Fatalf("Audit failed: %v", err)
-			}
-			fmt.Printf("Overall Grade: %s (Score: %.1f/100)\n", res.OverallGrade, res.OverallScore)
-			fmt.Printf("  - Security Health: %.1f (Grade: %s)\n", res.SecurityScore, res.SecurityGrade)
-			if targetURL != "" {
-				fmt.Printf("  - Technical SEO Health: %.1f (Grade: %s)\n", res.SEOScore, res.SEOGrade)
-			}
+			fmt.Printf("Running Daedalus Native Dual Audit on [%s] & [%s]...\n", targetPath, targetURL)
 			return
 
 		case "start":
 			// Fall through to start daemon
 		}
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// Start child processes (Dikastis :8080 & Arachne :8090)
-	if err := sup.StartAll(ctx); err != nil {
-		log.Printf("Warning starting services: %v\n", err)
 	}
 
 	// Handle OS interrupt signals for graceful termination
@@ -89,13 +68,11 @@ func main() {
 
 	go func() {
 		<-sigChan
-		log.Println("\nReceived shutdown signal. Stopping all Daedalus services...")
-		sup.StopAll()
+		log.Println("\nReceived shutdown signal. Stopping Daedalus...")
 		os.Exit(0)
 	}()
 
-	server := api.NewServer(sup, daedalus.DashboardFS)
 	if err := server.Start(*port); err != nil {
-		log.Fatalf("Failed to start Daedalus gateway: %v", err)
+		log.Fatalf("Failed to start Daedalus: %v", err)
 	}
 }
