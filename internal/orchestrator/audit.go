@@ -36,8 +36,9 @@ func (s *Supervisor) RunDualAudit(ctx context.Context, req DualAuditRequest) (*D
 
 	// 1. Trigger Dikastis CLI audit
 	if req.ProjectPath != "" {
-		dikastisBin := filepath.Join(s.baseDir, "dikastis", "dikastis")
-		cmd := exec.CommandContext(ctx, dikastisBin, "scan", "--project", req.ProjectPath, "--all")
+		cleanProject := filepath.Clean(req.ProjectPath)
+		dikastisBin := filepath.Clean(filepath.Join(s.baseDir, "dikastis", "dikastis"))
+		cmd := exec.CommandContext(ctx, dikastisBin, "scan", "--project", cleanProject, "--all")
 		var out bytes.Buffer
 		cmd.Stdout = &out
 		cmd.Stderr = &out

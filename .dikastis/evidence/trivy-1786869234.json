@@ -1,0 +1,37 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.71.2"
+  },
+  "ReportID": "01a009b4-baae-7570-b312-420595b00ffb",
+  "CreatedAt": "2026-08-16T10:33:54.350358007+02:00",
+  "ArtifactID": "sha256:12d3276997fdcfa4d898d7535b9616b880b0677079c1bdb6dd1d910c58c09488",
+  "ArtifactName": "/home/christos/devops/daedalus",
+  "ArtifactType": "repository",
+  "Metadata": {
+    "Branch": "main",
+    "Commit": "f9e6e692266080d7f61ac29f138ce14a96c2072f",
+    "CommitMsg": "feat(daedalus): initial release of Daedalus Unified Suite with cross-platform desktop packaging (.exe, .deb, .rpm)",
+    "Author": "Christos \u003cchristos@devops\u003e",
+    "Committer": "Christos \u003cchristos@devops\u003e"
+  },
+  "Results": [
+    {
+      "Target": "go.mod",
+      "Class": "lang-pkgs",
+      "Type": "gomod",
+      "Packages": [
+        {
+          "ID": "github.com/christoskataxenos/daedalus",
+          "Name": "github.com/christoskataxenos/daedalus",
+          "Identifier": {
+            "PURL": "pkg:golang/github.com/christoskataxenos/daedalus",
+            "UID": "354f2cb61837cc3a"
+          },
+          "Relationship": "root",
+          "AnalyzedBy": "gomod"
+        }
+      ]
+    }
+  ]
+}
