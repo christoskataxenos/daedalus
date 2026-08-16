@@ -21,6 +21,9 @@
 	let errorMsg = $state('');
 	let successMsg = $state('');
 
+	// Slide-over drawer state for detailed findings
+	let activeDetailFinding = $state<any | null>(null);
+
 	// GUI Folder Browser State
 	let showBrowser = $state(false);
 	let browserCurrentPath = $state('/home/christos/devops');
@@ -93,7 +96,6 @@
 				}
 				successMsg = `Scan finished across ${selectedScanners.length} engines. Identified ${totalFindings} findings.`;
 			} else if (targetType === 'live') {
-				// Launch Technical SEO & Live Web DAST
 				const [seoRes, dastRes] = await Promise.all([
 					fetch('/api/v1/scan', {
 						method: 'POST',
@@ -122,277 +124,291 @@
 			executing = false;
 		}
 	}
+
+	function getScoreColor(score: number): string {
+		if (score >= 90) return 'var(--accent-emerald)';
+		if (score >= 75) return 'var(--accent-sky)';
+		if (score >= 60) return 'var(--accent-amber)';
+		return 'var(--accent-rose)';
+	}
 </script>
 
-<!-- Header View -->
-<div style="margin-bottom: 2rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1.5rem;">
-	<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent-cyan); margin-bottom: 0.25rem; letter-spacing: 0.05em; text-transform: uppercase;">
-		Operations Command Center
-	</div>
-	<h1 style="font-size: 2.2rem; font-weight: 700; letter-spacing: -0.03em; margin: 0;">Daedalus Action Cockpit</h1>
-</div>
+<div style="display: flex; flex-direction: column; gap: 2rem;">
+	<!-- Vercel-style Hero Header -->
+	<header style="display: flex; flex-direction: column; gap: 0.5rem;">
+		<h1 style="font-size: 2.25rem; font-weight: 600; letter-spacing: -0.04em; color: var(--text-bright);">System Cockpit</h1>
+		<p style="font-size: 0.95rem; color: var(--text-muted); max-width: 650px;">
+			Unified code security, compliance gating, and dynamic web infrastructure auditing in a single control center.
+		</p>
+	</header>
 
-<!-- Clear 3-Way Target Separation -->
-<div class="panel" style="margin-bottom: 2rem;">
-	<!-- Target Type Tabs -->
-	<div style="display: flex; gap: 0.75rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
-		<button class="btn-precision {targetType === 'local' ? '' : 'btn-secondary'}" onclick={() => targetType = 'local'}>
-			Local Repository / Disk
-		</button>
-		<button class="btn-precision {targetType === 'github' ? '' : 'btn-secondary'}" onclick={() => targetType = 'github'}>
-			GitHub Remote Repo
-		</button>
-		<button class="btn-precision {targetType === 'live' ? '' : 'btn-secondary'}" onclick={() => targetType = 'live'}>
-			Live Web Target (URL)
-		</button>
-	</div>
+	<!-- Main Workspace Panel -->
+	<div class="glass-panel" style="display: flex; flex-direction: column; gap: 1.75rem;">
+		<!-- Segmented Control for Target Selection -->
+		<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+			<div class="segmented-control">
+				<button class="segment-btn" class:active={targetType === 'local'} onclick={() => targetType = 'local'}>
+					Local Workspace
+				</button>
+				<button class="segment-btn" class:active={targetType === 'github'} onclick={() => targetType = 'github'}>
+					GitHub Repository
+				</button>
+				<button class="segment-btn" class:active={targetType === 'live'} onclick={() => targetType = 'live'}>
+					Live Endpoint
+				</button>
+			</div>
 
-	<!-- Target Inputs & Configuration -->
-	<div style="display: flex; flex-direction: column; gap: 1.25rem;">
-		{#if targetType === 'local'}
-			<div>
-				<label for="local-path-in" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">
-					Local Project Directory (Filesystem, USB, NAS)
-				</label>
-				<div style="display: flex; gap: 0.5rem;">
-					<input id="local-path-in" type="text" bind:value={localPath} placeholder="/home/user/project or D:\projects\app" style="flex: 1; font-family: var(--font-mono);" />
-					<button type="button" class="btn-precision btn-secondary" onclick={openFolderBrowser} style="padding: 0.6rem 1.2rem;">
-						Browse Disk...
+			<span style="font-size: 0.8rem; color: var(--text-muted);">
+				Mode: <span style="color: var(--primary); font-weight: 500;">{targetType === 'local' ? 'Direct Disk Scan' : targetType === 'github' ? 'Git Clone & SAST' : 'Dynamic DAST & Crawl'}</span>
+			</span>
+		</div>
+
+		<!-- Target Input Row -->
+		<div>
+			{#if targetType === 'local'}
+				<div style="display: flex; gap: 0.75rem;">
+					<input type="text" bind:value={localPath} placeholder="/home/user/project or D:\projects\app" style="flex: 1; font-family: var(--font-mono); font-size: 0.9rem;" />
+					<button class="btn-secondary-glass" onclick={openFolderBrowser}>
+						Browse Filesystem...
 					</button>
 				</div>
-			</div>
-		{:else if targetType === 'github'}
-			<div>
-				<label for="github-url-in" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">
-					Remote GitHub Repository URL
-				</label>
-				<input id="github-url-in" type="url" bind:value={githubUrl} placeholder="https://github.com/organization/repo" style="width: 100%; font-family: var(--font-mono);" />
-			</div>
-		{:else if targetType === 'live'}
-			<div>
-				<label for="live-url-in" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem;">
-					Live Web Application Endpoint
-				</label>
-				<input id="live-url-in" type="url" bind:value={liveUrl} placeholder="https://mywebsite.com" style="width: 100%; font-family: var(--font-mono);" />
-			</div>
-		{/if}
+			{:else if targetType === 'github'}
+				<input type="url" bind:value={githubUrl} placeholder="https://github.com/org/repo" style="width: 100%; font-family: var(--font-mono); font-size: 0.9rem;" />
+			{:else if targetType === 'live'}
+				<input type="url" bind:value={liveUrl} placeholder="https://example.com" style="width: 100%; font-family: var(--font-mono); font-size: 0.9rem;" />
+			{/if}
+		</div>
 
-		<!-- Fine Grained Engine Options -->
-		{#if targetType === 'local' || targetType === 'github'}
-			<div style="background: var(--bg-surface); padding: 1rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);">
-				<span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.75rem;">Active Security Inspection Engines:</span>
-				<div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
+		<!-- Pill Toggles for Engines & Configuration -->
+		<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; border-top: 1px solid var(--border-glass); padding-top: 1.25rem;">
+			<div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+				{#if targetType === 'local' || targetType === 'github'}
+					<span style="font-size: 0.8rem; font-weight: 500; color: var(--text-muted); margin-right: 0.25rem;">Active Engines:</span>
 					{#each ['trivy', 'semgrep', 'gitleaks', 'checkov'] as sc}
-						<label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-family: var(--font-mono); cursor: pointer;">
-							<input type="checkbox" checked={selectedScanners.includes(sc)} onchange={() => toggleScanner(sc)} />
-							<span>{sc.toUpperCase()}</span>
-						</label>
+						<button class="pill-toggle" class:active={selectedScanners.includes(sc)} onclick={() => toggleScanner(sc)}>
+							<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor;"></span>
+							<span>{sc}</span>
+						</button>
 					{/each}
-				</div>
+				{:else if targetType === 'live'}
+					<div style="display: flex; align-items: center; gap: 1rem;">
+						<div style="display: flex; align-items: center; gap: 0.5rem;">
+							<span style="font-size: 0.8rem; color: var(--text-muted);">Max Crawl Pages:</span>
+							<input type="number" bind:value={maxPages} min="1" max="500" style="width: 80px; padding: 0.4rem 0.6rem;" />
+						</div>
+						<button class="pill-toggle" class:active={renderJS} onclick={() => renderJS = !renderJS}>
+							<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor;"></span>
+							<span>Headless JS Rendering</span>
+						</button>
+					</div>
+				{/if}
 			</div>
-		{:else if targetType === 'live'}
-			<div style="background: var(--bg-surface); padding: 1rem 1.25rem; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;">
-				<div>
-					<label for="pages-cnt" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-right: 0.5rem;">Crawl Depth (Max Pages):</label>
-					<input id="pages-cnt" type="number" bind:value={maxPages} min="1" max="500" style="width: 90px;" />
-				</div>
-				<label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
-					<input type="checkbox" bind:checked={renderJS} />
-					<span>Enable Headless Chrome JS Rendering</span>
-				</label>
-			</div>
-		{/if}
 
-		<!-- Launch Button & Messages -->
-		<div style="display: flex; justify-content: flex-end; align-items: center; gap: 1rem; margin-top: 0.5rem;">
-			<button class="btn-precision" style="padding: 0.75rem 2.2rem; font-size: 0.95rem;" onclick={launchTargetScan} disabled={executing}>
+			<!-- Large Centered / Prominent CTA -->
+			<button class="btn-primary-glow" onclick={launchTargetScan} disabled={executing}>
 				{#if executing}
-					<span class="spinner" style="margin-right: 0.5rem;"></span> Running Analysis...
+					<span class="spinner" style="margin-right: 0.6rem;"></span> Running Audit...
 				{:else}
-					Launch {targetType === 'local' ? 'Local Code' : targetType === 'github' ? 'GitHub' : 'Live Web'} Scan
+					Start {targetType === 'local' ? 'Codebase' : targetType === 'github' ? 'Repository' : 'Live'} Audit
 				{/if}
 			</button>
 		</div>
 
 		{#if errorMsg}
-			<div style="background: rgba(248, 81, 73, 0.1); border: 1px solid var(--accent-red); padding: 1rem; border-radius: var(--radius-sm); color: #ff7b72; font-size: 0.9rem;">
+			<div style="background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.25); padding: 0.85rem 1.25rem; border-radius: var(--radius-sm); color: #FB7185; font-size: 0.875rem;">
 				{errorMsg}
 			</div>
 		{/if}
 
 		{#if successMsg}
-			<div style="background: rgba(46, 160, 67, 0.1); border: 1px solid var(--accent-primary); padding: 1rem; border-radius: var(--radius-sm); color: #3fb950; font-size: 0.9rem; font-weight: 500;">
+			<div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25); padding: 0.85rem 1.25rem; border-radius: var(--radius-sm); color: #34D399; font-size: 0.875rem;">
 				{successMsg}
 			</div>
 		{/if}
 	</div>
-</div>
 
-<!-- Dedicated Results Output Section -->
-{#if scanResults && scanResults.length > 0}
-	<div class="panel" style="margin-bottom: 2rem;">
-		<div class="panel-header" style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
-			<div>
-				<h2 class="panel-title">Inspection Results & Findings</h2>
-				<span style="font-size: 0.85rem; color: var(--text-secondary);">Direct output from {scanResults.length} scanning engines</span>
+	<!-- Linear Style Live Results (Horizontal Scorecard + Slide-over details) -->
+	{#if liveAuditResult}
+		<div class="glass-panel" style="display: flex; flex-direction: column; gap: 1.5rem;">
+			<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 1rem;">
+				<h2 style="font-size: 1.15rem; font-weight: 600; color: var(--text-bright);">Audit Overview</h2>
+				<span style="font-size: 0.8rem; color: var(--text-muted);">{liveUrl}</span>
 			</div>
-		</div>
 
-		<div style="display: flex; flex-direction: column; gap: 1.5rem;">
-			{#each scanResults as res}
-				<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 1.25rem;">
-					<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.75rem;">
-						<div style="display: flex; align-items: center; gap: 0.75rem;">
-							<span style="font-family: var(--font-mono); font-weight: 700; font-size: 1.05rem; color: var(--accent-cyan);">
-								{res.Scan.ScannerName.toUpperCase()}
-							</span>
-							<span class="status-pill {res.Scan.Status === 'passed' ? 'pass' : 'fail'}">
-								{res.Scan.Status.toUpperCase()}
-							</span>
+			<!-- Linear Style Horizontal Scorecards -->
+			<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+				<!-- DAST Security Scorecard -->
+				{#if liveAuditResult.dast}
+					<div class="glass-card" style="display: flex; align-items: center; justify-content: space-between;">
+						<div style="display: flex; align-items: center; gap: 1.25rem;">
+							<!-- Big Grade Display with Ring Progress -->
+							<div style="width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; color: {getScoreColor(liveAuditResult.dast.score)}; background: rgba(255, 255, 255, 0.03); border: 2px solid {getScoreColor(liveAuditResult.dast.score)}; box-shadow: 0 0 16px -4px {getScoreColor(liveAuditResult.dast.score)};">
+								{liveAuditResult.dast.grade || 'A'}
+							</div>
+							<div>
+								<div style="font-size: 0.95rem; font-weight: 600; color: var(--text-bright);">Security & Headers</div>
+								<div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Score: {liveAuditResult.dast.score}/100</div>
+							</div>
 						</div>
-						<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary);">
-							C: {res.Scan.CriticalCount} | H: {res.Scan.HighCount} | M: {res.Scan.MediumCount} | L: {res.Scan.LowCount}
+						<div style="display: flex; gap: 6px;">
+							<span class="status-badge pass">{liveAuditResult.dast.summary?.passed || 0} pass</span>
+							<span class="status-badge fail">{liveAuditResult.dast.summary?.failed || 0} fail</span>
 						</div>
 					</div>
+				{/if}
 
-					{#if !res.Findings || res.Findings.length === 0}
-						<div style="color: var(--accent-primary); font-size: 0.85rem; padding: 0.5rem 0;">
-							No vulnerabilities or security issues detected by {res.Scan.ScannerName}.
+				<!-- SEO Scorecard -->
+				{#if liveAuditResult.seo}
+					<div class="glass-card" style="display: flex; align-items: center; justify-content: space-between;">
+						<div style="display: flex; align-items: center; gap: 1.25rem;">
+							<div style="width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 700; color: {getScoreColor(liveAuditResult.seo.score)}; background: rgba(255, 255, 255, 0.03); border: 2px solid {getScoreColor(liveAuditResult.seo.score)}; box-shadow: 0 0 16px -4px {getScoreColor(liveAuditResult.seo.score)};">
+								{liveAuditResult.seo.grade || 'A'}
+							</div>
+							<div>
+								<div style="font-size: 0.95rem; font-weight: 600; color: var(--text-bright);">Web Architecture & SEO</div>
+								<div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Score: {liveAuditResult.seo.score}/100</div>
+							</div>
 						</div>
-					{:else}
-						<div style="display: flex; flex-direction: column; gap: 0.75rem;">
-							{#each res.Findings as f}
-								<div style="background: var(--bg-panel); border: 1px solid var(--border-subtle); padding: 0.85rem 1rem; border-radius: var(--radius-sm);">
-									<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.35rem;">
-										<div style="font-weight: 600; font-size: 0.9rem; color: var(--text-primary);">
-											{f.RuleID || f.Title}
-										</div>
-										<span class="status-pill {f.Severity === 'critical' || f.Severity === 'high' ? 'fail' : 'warning'}" style="font-size: 0.7rem;">
-											{f.Severity.toUpperCase()}
-										</span>
-									</div>
-									<div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.4rem;">
-										{f.Description || f.Message}
-									</div>
-									{#if f.FilePath}
-										<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-cyan);">
-											{f.FilePath}{f.StartLine ? `:${f.StartLine}` : ''}
-										</div>
-									{/if}
-								</div>
-							{/each}
+						<div style="display: flex; gap: 6px;">
+							<span class="status-badge warn">{liveAuditResult.seo.findings_count || 0} issues</span>
 						</div>
-					{/if}
-				</div>
-			{/each}
-		</div>
-	</div>
-{:else if liveAuditResult}
-	<div class="panel" style="margin-bottom: 2rem;">
-		<div class="panel-header" style="border-bottom: 1px solid var(--border-subtle); padding-bottom: 1rem; margin-bottom: 1.5rem;">
-			<div>
-				<h2 class="panel-title">Live Target Audit Summary</h2>
-				<span style="font-size: 0.85rem; color: var(--text-secondary);">Direct analysis for {liveUrl}</span>
-			</div>
-		</div>
-
-		{#if liveAuditResult.dast}
-			<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 1rem;">
-				<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-					<h3 style="font-size: 1rem; font-weight: 700; margin: 0;">Live Security Radar (DAST)</h3>
-					<span class="status-pill pass">Grade: {liveAuditResult.dast.grade} ({liveAuditResult.dast.score}/100)</span>
-				</div>
-				<div style="font-size: 0.85rem; color: var(--text-secondary);">
-					Passed Checks: {liveAuditResult.dast.passed_count} | Warnings: {liveAuditResult.dast.warning_count} | Failed: {liveAuditResult.dast.failed_count}
-				</div>
-			</div>
-		{/if}
-
-		{#if liveAuditResult.seo}
-			<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 1.25rem;">
-				<div style="display: flex; justify-content: space-between; align-items: center;">
-					<div>
-						<h3 style="font-size: 1rem; font-weight: 700; margin: 0;">Technical SEO Crawler</h3>
-						<span style="font-size: 0.8rem; color: var(--text-secondary);">Job ID #{liveAuditResult.seo.id} is running in background.</span>
 					</div>
-					<a href={`/audit?id=${liveAuditResult.seo.id}`} class="btn-precision">
-						View Full Audit &rarr;
-					</a>
-				</div>
+				{/if}
 			</div>
-		{/if}
-	</div>
-{/if}
+		</div>
+	{/if}
 
-<!-- GUI Folder Browser Modal -->
-{#if showBrowser}
-	<div style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1.5rem; backdrop-filter: blur(6px);">
-		<div class="panel" style="width: 100%; max-width: 800px; max-height: 85vh; display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: 0 25px 50px rgba(0,0,0,0.6); padding: 1.25rem;">
-			
-			<!-- Modal Header -->
-			<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.75rem;">
+	<!-- Codebase Scan Findings List (Linear Style Rows) -->
+	{#if scanResults && scanResults.length > 0}
+		<div class="glass-panel" style="display: flex; flex-direction: column; gap: 1.5rem;">
+			<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 1rem;">
 				<div>
-					<h3 style="font-size: 1.15rem; font-weight: 700; margin: 0;">File System & Network Mount Browser</h3>
-					<span style="font-size: 0.8rem; color: var(--text-secondary);">Browse local repositories, NAS shares, USB sticks, and external volumes.</span>
+					<h2 style="font-size: 1.15rem; font-weight: 600; color: var(--text-bright);">Security Findings</h2>
+					<span style="font-size: 0.8rem; color: var(--text-muted);">Results across {scanResults.length} active engines</span>
 				</div>
-				<button type="button" class="btn-precision btn-secondary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem;" onclick={() => showBrowser = false}>
-					Close
-				</button>
 			</div>
 
-			<!-- Direct Path Jump Bar -->
-			<form onsubmit={(e) => { e.preventDefault(); navigateFolder(manualInputPath); }} style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
-				<input type="text" bind:value={manualInputPath} placeholder="/path/to/directory, /mnt/nas or E:\projects" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem;" />
-				<button type="submit" class="btn-precision btn-secondary" style="padding: 0.5rem 1rem;">Go &rarr;</button>
-			</form>
-
-			<!-- Browser Body with Quick Access Sidebar -->
-			<div style="display: grid; grid-template-columns: 220px 1fr; gap: 1rem; flex: 1; min-height: 320px; overflow: hidden;">
-				<!-- Left Bookmarks Rail -->
-				<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem;">
-					<span style="font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); padding: 0 0.25rem 0.25rem; font-weight: 700;">Quick Access Mounts</span>
-					{#each browserBookmarks as bm}
-						<button type="button" style="text-align: left; padding: 0.45rem 0.65rem; border-radius: 4px; font-size: 0.8rem; color: var(--text-primary); transition: background 0.15s; {browserCurrentPath.startsWith(bm.path) ? 'background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); font-weight: 600;' : ''}" onclick={() => navigateFolder(bm.path)}>
-							{bm.name}
-						</button>
-					{/each}
-				</div>
-
-				<!-- Right Directory Listing -->
-				<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.75rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem;">
-					{#if browserLoading}
-						<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);">
-							<span class="spinner" style="margin-right: 0.75rem;"></span> Scanning directory...
-						</div>
-					{:else if browserItems.length === 0}
-						<div style="padding: 3rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
-							No accessible sub-directories found in this path.
-						</div>
-					{:else}
-						{#each browserItems as item}
-							<div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: var(--bg-panel); border: 1px solid var(--border-subtle); transition: background 0.15s;">
-								<button type="button" style="display: flex; align-items: center; gap: 0.6rem; color: var(--text-primary); font-size: 0.85rem; font-family: var(--font-mono); text-align: left; flex: 1;" onclick={() => navigateFolder(item.path)}>
-									<span style="color: var(--accent-cyan); font-weight: bold;">[DIR]</span>
-									<span>{item.name}</span>
-								</button>
-								{#if item.name !== '.. (Parent Directory)'}
-									<button type="button" class="btn-precision" style="padding: 0.25rem 0.65rem; font-size: 0.75rem;" onclick={() => selectFolder(item.path)}>
-										Select
-									</button>
-								{/if}
+			<div style="display: flex; flex-direction: column; gap: 0.75rem;">
+				{#each scanResults as engineResult}
+					{#if engineResult.Findings && engineResult.Findings.length > 0}
+						{#each engineResult.Findings as finding}
+							<div 
+								class="glass-card" 
+								style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; padding: 0.9rem 1.25rem;"
+								onclick={() => activeDetailFinding = { finding, engine: engineResult.Scan.ScannerName }}
+							>
+								<div style="display: flex; align-items: center; gap: 1rem;">
+									<span class="status-badge {finding.Severity === 'critical' || finding.Severity === 'high' ? 'fail' : finding.Severity === 'medium' ? 'warn' : 'pass'}">
+										{finding.Severity}
+									</span>
+									<div>
+										<div style="font-size: 0.875rem; font-weight: 500; color: var(--text-bright);">{finding.RuleID || finding.RuleId || 'Vulnerability'}</div>
+										<div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono); margin-top: 2px;">
+											{finding.FilePath || finding.File}:{finding.LineStart || 1}
+										</div>
+									</div>
+								</div>
+								<div style="display: flex; align-items: center; gap: 1rem;">
+									<span style="font-size: 0.75rem; color: var(--text-faint); font-family: var(--font-mono);">{engineResult.Scan.ScannerName}</span>
+									<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--text-muted);"><polyline points="9 18 15 12 9 6"></polyline></svg>
+								</div>
 							</div>
 						{/each}
 					{/if}
+				{/each}
+			</div>
+		</div>
+	{/if}
+</div>
+
+<!-- Linear Style Slide-over Drawer for Finding Details -->
+{#if activeDetailFinding}
+	<div class="slideover-overlay" onclick={() => activeDetailFinding = null}>
+		<div class="slideover-panel" onclick={(e) => e.stopPropagation()}>
+			<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
+				<div>
+					<span class="status-badge {activeDetailFinding.finding.Severity === 'critical' || activeDetailFinding.finding.Severity === 'high' ? 'fail' : 'warn'}">
+						{activeDetailFinding.finding.Severity}
+					</span>
+					<h3 style="font-size: 1.15rem; font-weight: 600; color: var(--text-bright); margin-top: 0.5rem;">
+						{activeDetailFinding.finding.RuleID || activeDetailFinding.finding.RuleId}
+					</h3>
 				</div>
+				<button class="btn-secondary-glass" onclick={() => activeDetailFinding = null}>✕</button>
 			</div>
 
-			<!-- Modal Footer -->
-			<div style="margin-top: 1rem; border-top: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center; padding-top: 0.75rem;">
-				<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary); max-width: 480px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-					Active: <strong style="color: var(--text-primary);">{browserCurrentPath}</strong>
+			<div style="display: flex; flex-direction: column; gap: 1.25rem;">
+				<div>
+					<div style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">Location</div>
+					<div style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-bright); background: var(--bg-surface-elevated); padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); border: 1px solid var(--border-glass);">
+						{activeDetailFinding.finding.FilePath || activeDetailFinding.finding.File}:{activeDetailFinding.finding.LineStart || 1}
+					</div>
 				</div>
-				<button type="button" class="btn-precision" onclick={() => selectFolder(browserCurrentPath)}>
-					Select This Directory
+
+				<div>
+					<div style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">Description</div>
+					<p style="font-size: 0.875rem; color: var(--text-main); line-height: 1.6;">
+						{activeDetailFinding.finding.Message || 'No description provided.'}
+					</p>
+				</div>
+
+				{#if activeDetailFinding.finding.CodeSnippet}
+					<div>
+						<div style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem;">Code Snippet</div>
+						<pre style="font-family: var(--font-mono); font-size: 0.8rem; background: var(--bg-surface-elevated); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-glass); overflow-x: auto; color: var(--text-bright);"><code>{activeDetailFinding.finding.CodeSnippet}</code></pre>
+					</div>
+				{/if}
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Filesystem Navigation Modal -->
+{#if showBrowser}
+	<div class="slideover-overlay" onclick={() => showBrowser = false}>
+		<div class="slideover-panel" style="max-width: 650px;" onclick={(e) => e.stopPropagation()}>
+			<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 1rem; margin-bottom: 1.25rem;">
+				<h3 style="font-size: 1.1rem; font-weight: 600; color: var(--text-bright);">Browse Directory</h3>
+				<button class="btn-secondary-glass" onclick={() => showBrowser = false}>✕</button>
+			</div>
+
+			<!-- Path Bar -->
+			<div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+				<input type="text" bind:value={manualInputPath} onkeydown={(e) => e.key === 'Enter' && navigateFolder(manualInputPath)} style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem;" />
+				<button class="btn-secondary-glass" onclick={() => navigateFolder(manualInputPath)}>Go</button>
+			</div>
+
+			<!-- Items List -->
+			<div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;">
+				{#if browserLoading}
+					<div style="padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+						<span class="spinner" style="margin-right: 0.5rem;"></span> Loading folders...
+					</div>
+				{:else}
+					{#each browserItems as item}
+						<div 
+							class="glass-card" 
+							style="display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0.85rem; cursor: pointer;"
+							onclick={() => item.is_dir ? navigateFolder(item.path) : null}
+						>
+							<div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-bright);">
+								<span>{item.is_dir ? '📁' : '📄'}</span>
+								<span style="font-family: var(--font-mono);">{item.name}</span>
+							</div>
+							{#if item.is_dir}
+								<button class="btn-secondary-glass" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" onclick={(e) => { e.stopPropagation(); selectFolder(item.path); }}>
+									Select
+								</button>
+							{/if}
+						</div>
+					{/each}
+				{/if}
+			</div>
+
+			<div style="border-top: 1px solid var(--border-glass); padding-top: 1rem; margin-top: 1rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+				<button class="btn-secondary-glass" onclick={() => showBrowser = false}>Cancel</button>
+				<button class="btn-primary-glow" style="padding: 0.5rem 1.5rem; font-size: 0.85rem;" onclick={() => selectFolder(browserCurrentPath)}>
+					Select Current Folder
 				</button>
 			</div>
 		</div>
