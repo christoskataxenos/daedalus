@@ -30,15 +30,28 @@ func (s *Server) Start(port string) error {
 	mux.HandleFunc("/api/v1/status", s.handleStatus)
 	mux.HandleFunc("/api/v1/audit", s.handleAudit)
 
-	// Reverse proxy routes to underlying Dikastis (:8080) and Arachne (:8090)
+	// Reverse proxy routes to underlying Security Engine (:8080) and SEO Engine (:8090)
 	dikastisURL, _ := url.Parse("http://localhost:8080")
 	arachneURL, _ := url.Parse("http://localhost:8090")
 
 	dikastisProxy := httputil.NewSingleHostReverseProxy(dikastisURL)
 	arachneProxy := httputil.NewSingleHostReverseProxy(arachneURL)
 
-	mux.Handle("/dikastis/", http.StripPrefix("/dikastis", dikastisProxy))
-	mux.Handle("/arachne/", http.StripPrefix("/arachne", arachneProxy))
+	// Security & Compliance Endpoints
+	mux.Handle("/api/v1/compliance/", dikastisProxy)
+	mux.Handle("/api/v1/controls", dikastisProxy)
+	mux.Handle("/api/v1/controls/", dikastisProxy)
+	mux.Handle("/api/v1/scans", dikastisProxy)
+	mux.Handle("/api/v1/scans/", dikastisProxy)
+	mux.Handle("/api/v1/vulnerabilities", dikastisProxy)
+	mux.Handle("/api/v1/vulnerabilities/", dikastisProxy)
+	mux.Handle("/api/v1/webaudit/", dikastisProxy)
+	mux.Handle("/api/v1/auth/", dikastisProxy)
+
+	// Technical SEO Endpoints
+	mux.Handle("/api/v1/scan", arachneProxy)
+	mux.Handle("/api/v1/scan/", arachneProxy)
+	mux.Handle("/api/v1/ai/", arachneProxy)
 
 	// Static SPA Portal
 	mux.HandleFunc("/", s.handleStatic)
