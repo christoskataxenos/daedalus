@@ -597,10 +597,6 @@ func (s *Server) handleFSBrowse(w http.ResponseWriter, r *http.Request) {
 
 	cleanPath := filepath.Clean(reqPath)
 	entries, err := os.ReadDir(cleanPath)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
 
 	type FolderItem struct {
 		Name  string `json:"name"`
@@ -609,29 +605,47 @@ func (s *Server) handleFSBrowse(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var items []FolderItem
-	// Add parent directory navigation if not root
+
+	// Standard Quick Access Roots & Network Mounts (NAS)
+	type Bookmark struct {
+		Name string `json:"name"`
+		Path string `json:"path"`
+	}
+	bookmarks := []Bookmark{
+		{Name: "DevOps Workspace", Path: "/home/christos/devops"},
+		{Name: "Home Directory (~)", Path: "/home/christos"},
+		{Name: "NAS & Network Mounts (/mnt)", Path: "/mnt"},
+		{Name: "External Media (/media)", Path: "/media"},
+		{Name: "Root Filesystem (/)", Path: "/"},
+	}
+
+	// Add parent directory navigation if not at filesystem root
 	parent := filepath.Dir(cleanPath)
-	if parent != cleanPath {
+	if cleanPath != "/" && parent != cleanPath {
 		items = append(items, FolderItem{
-			Name:  ".. (Up)",
+			Name:  ".. (Parent Directory)",
 			Path:  parent,
 			IsDir: true,
 		})
 	}
 
-	for _, entry := range entries {
-		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
-			items = append(items, FolderItem{
-				Name:  entry.Name(),
-				Path:  filepath.Join(cleanPath, entry.Name()),
-				IsDir: true,
-			})
+	if err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
+				items = append(items, FolderItem{
+					Name:  entry.Name(),
+					Path:  filepath.Join(cleanPath, entry.Name()),
+					IsDir: true,
+				})
+			}
 		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"current_path": cleanPath,
+		"bookmarks":    bookmarks,
 		"items":        items,
+		"error":        func() string { if err != nil { return err.Error() }; return "" }(),
 	})
 }

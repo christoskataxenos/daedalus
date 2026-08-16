@@ -12,7 +12,9 @@
 	let showBrowser = $state(false);
 	let browserCurrentPath = $state('/home/christos/devops');
 	let browserItems = $state<{ name: string; path: string; is_dir: boolean }[]>([]);
+	let browserBookmarks = $state<{ name: string; path: string }[]>([]);
 	let browserLoading = $state(false);
+	let manualInputPath = $state('');
 
 	async function openFolderBrowser() {
 		showBrowser = true;
@@ -26,7 +28,9 @@
 			if (res.ok) {
 				const data = await res.json();
 				browserCurrentPath = data.current_path;
+				manualInputPath = data.current_path;
 				browserItems = data.items || [];
+				browserBookmarks = data.bookmarks || [];
 			}
 		} catch (e) {
 			console.error(e);
@@ -276,50 +280,73 @@
 
 <!-- GUI Folder Browser Modal -->
 {#if showBrowser}
-	<div style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1.5rem; backdrop-filter: blur(4px);">
-		<div class="panel" style="width: 100%; max-width: 640px; max-height: 80vh; display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: 0 20px 40px rgba(0,0,0,0.5);">
+	<div style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1.5rem; backdrop-filter: blur(6px);">
+		<div class="panel" style="width: 100%; max-width: 800px; max-height: 85vh; display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: 0 25px 50px rgba(0,0,0,0.6); padding: 1.25rem;">
+			
+			<!-- Modal Header -->
 			<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 0.75rem;">
 				<div>
-					<h3 style="font-size: 1.1rem; font-weight: 700; margin: 0;">Select Local Repository</h3>
-					<div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.2rem; word-break: break-all;">
-						{browserCurrentPath}
-					</div>
+					<h3 style="font-size: 1.15rem; font-weight: 700; margin: 0;">File System & Network Mount Browser</h3>
+					<span style="font-size: 0.8rem; color: var(--text-secondary);">Browse local repositories, NAS shares, and external volumes.</span>
 				</div>
-				<button type="button" class="btn-precision btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" onclick={() => showBrowser = false}>
+				<button type="button" class="btn-precision btn-secondary" style="padding: 0.35rem 0.85rem; font-size: 0.8rem;" onclick={() => showBrowser = false}>
 					Close
 				</button>
 			</div>
 
-			<div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; padding-right: 0.25rem; min-height: 240px;">
-				{#if browserLoading}
-					<div style="display: flex; align-items: center; justify-content: center; height: 200px; color: var(--text-secondary);">
-						<span class="spinner" style="margin-right: 0.75rem;"></span> Loading directory...
-					</div>
-				{:else if browserItems.length === 0}
-					<div style="padding: 2rem; text-align: center; color: var(--text-muted);">
-						No sub-directories found in this folder.
-					</div>
-				{:else}
-					{#each browserItems as item}
-						<div style="display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); background: var(--bg-surface); border: 1px solid var(--border-subtle); transition: background 0.15s;">
-							<button type="button" style="display: flex; align-items: center; gap: 0.6rem; color: var(--text-primary); font-size: 0.875rem; font-family: var(--font-mono); text-align: left; flex: 1;" onclick={() => navigateFolder(item.path)}>
-								<span style="color: var(--accent-cyan);">[DIR]</span>
-								<span>{item.name}</span>
-							</button>
-							{#if item.name !== '.. (Up)'}
-								<button type="button" class="btn-precision" style="padding: 0.3rem 0.75rem; font-size: 0.75rem;" onclick={() => selectFolder(item.path)}>
-									Select
-								</button>
-							{/if}
-						</div>
+			<!-- Direct Path Jump Bar -->
+			<form onsubmit={(e) => { e.preventDefault(); navigateFolder(manualInputPath); }} style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+				<input type="text" bind:value={manualInputPath} placeholder="/path/to/directory or /mnt/nas" style="flex: 1; font-family: var(--font-mono); font-size: 0.85rem;" />
+				<button type="submit" class="btn-precision btn-secondary" style="padding: 0.5rem 1rem;">Go &rarr;</button>
+			</form>
+
+			<!-- Browser Body with Quick Access Sidebar -->
+			<div style="display: grid; grid-template-columns: 220px 1fr; gap: 1rem; flex: 1; min-height: 320px; overflow: hidden;">
+				<!-- Left Bookmarks Rail -->
+				<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem;">
+					<span style="font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); padding: 0 0.25rem 0.25rem; font-weight: 700;">Quick Access Mounts</span>
+					{#each browserBookmarks as bm}
+						<button type="button" style="text-align: left; padding: 0.45rem 0.65rem; border-radius: 4px; font-size: 0.8rem; color: var(--text-primary); transition: background 0.15s; {browserCurrentPath.startsWith(bm.path) ? 'background: rgba(56, 189, 248, 0.15); color: var(--accent-cyan); font-weight: 600;' : ''}" onclick={() => navigateFolder(bm.path)}>
+							{bm.name}
+						</button>
 					{/each}
-				{/if}
+				</div>
+
+				<!-- Right Directory Listing -->
+				<div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.75rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem;">
+					{#if browserLoading}
+						<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);">
+							<span class="spinner" style="margin-right: 0.75rem;"></span> Scanning directory...
+						</div>
+					{:else if browserItems.length === 0}
+						<div style="padding: 3rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+							No accessible sub-directories found in this path.
+						</div>
+					{:else}
+						{#each browserItems as item}
+							<div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; border-radius: var(--radius-sm); background: var(--bg-panel); border: 1px solid var(--border-subtle); transition: background 0.15s;">
+								<button type="button" style="display: flex; align-items: center; gap: 0.6rem; color: var(--text-primary); font-size: 0.85rem; font-family: var(--font-mono); text-align: left; flex: 1;" onclick={() => navigateFolder(item.path)}>
+									<span style="color: var(--accent-cyan); font-weight: bold;">[DIR]</span>
+									<span>{item.name}</span>
+								</button>
+								{#if item.name !== '.. (Parent Directory)'}
+									<button type="button" class="btn-precision" style="padding: 0.25rem 0.65rem; font-size: 0.75rem;" onclick={() => selectFolder(item.path)}>
+										Select
+									</button>
+								{/if}
+							</div>
+						{/each}
+					{/if}
+				</div>
 			</div>
 
-			<div style="margin-top: 1rem; pt: 0.75rem; border-top: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center; padding-top: 0.75rem;">
-				<span style="font-size: 0.8rem; color: var(--text-secondary);">Click folder name to open, or 'Select' to use current path.</span>
+			<!-- Modal Footer -->
+			<div style="margin-top: 1rem; border-top: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center; padding-top: 0.75rem;">
+				<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary); max-width: 480px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+					Active: <strong style="color: var(--text-primary);">{browserCurrentPath}</strong>
+				</div>
 				<button type="button" class="btn-precision" onclick={() => selectFolder(browserCurrentPath)}>
-					Select Current Folder
+					Select This Directory
 				</button>
 			</div>
 		</div>
