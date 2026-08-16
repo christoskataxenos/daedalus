@@ -25,8 +25,8 @@
 
 	<div class="grid-layout">
 		<div class="card">
-			<h3>🤖 GitHub Auto-Pilot Targeter</h3>
-			<p class="card-desc">Connect your GitHub repository to trigger automated security audits on every commit.</p>
+			<h3>GitHub Integration & Automation</h3>
+			<p class="card-desc">Connect a GitHub repository to trigger automated security audits on commit and PR events.</p>
 
 			<div class="form-group">
 				<label for="repo">GitHub Repository URL / Clone Path</label>
@@ -53,7 +53,7 @@
 		</div>
 
 		<div class="card">
-			<h3>⚡ Pipeline Security Gates (Enforced by Dikastis)</h3>
+			<h3>Pipeline Security Gates</h3>
 			<ul class="gate-list">
 				<li class="gate-item pass">
 					<span class="gate-icon">✓</span>

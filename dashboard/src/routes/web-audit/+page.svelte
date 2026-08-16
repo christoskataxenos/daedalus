@@ -121,23 +121,23 @@
 				.map(h => `- ${h.header}: ${h.remediation}`)
 				.join('\n');
 
-			const prompt = `You are the Supreme Court DevSecOps Engineer.
-The user just audited the live website "${auditResult.target_url}" and received a Security Grade of ${auditResult.grade} (${auditResult.score}/100).
+			const prompt = `You are a Senior Infrastructure Security Engineer.
+The live website "${auditResult.target_url}" was evaluated with Security Score ${auditResult.score}/100 (Grade ${auditResult.grade}).
 
-The following security issues were detected:
+Identified Header Vulnerabilities / Missing Directives:
 ${failedHeaders}
 
-Generate a production-ready, bulletproof HTTP Security Headers configuration file specifically for: ${serverType.toUpperCase()}.
+Generate an exact, hardened HTTP Security Headers configuration file for: ${serverType.toUpperCase()}.
 Include:
 1. Strict-Transport-Security (HSTS)
-2. Content-Security-Policy (CSP) tailored and strict
+2. Content-Security-Policy (CSP)
 3. X-Frame-Options: DENY
 4. X-Content-Type-Options: nosniff
 5. Referrer-Policy: strict-origin-when-cross-origin
 6. Permissions-Policy
-7. Server header masking
+7. Server token suppression
 
-Format your response cleanly with the exact configuration code block (e.g. nginx.conf snippet or Caddyfile or .htaccess) and brief comments explaining how to apply it.`;
+Format output as a clean configuration snippet with comments on how to apply.`;
 
 			const res = await fetch('/api/v1/ai/analyze', {
 				method: 'POST',
@@ -371,14 +371,14 @@ Format your response cleanly with the exact configuration code block (e.g. nginx
 		</div>
 	{/if}
 
-	<!-- MODAL: AI SERVER CONFIG GENERATOR -->
+	<!-- MODAL: SERVER CONFIG GENERATOR -->
 	{#if aiConfigModal}
 		<div class="modal-overlay" onclick={() => aiConfigModal = false}>
 			<div class="modal-card" onclick={(e) => e.stopPropagation()}>
 				<div class="modal-header">
 					<div>
-						<h2>🤖 Supreme Court AI: Hardened Server Configuration</h2>
-						<p class="modal-sub">Auto-generate drop-in headers config for Nginx, Caddy, Apache, or Cloudflare</p>
+						<h2>Hardened Server Configuration Snippet</h2>
+						<p class="modal-sub">Generate drop-in headers config for Nginx, Caddy, Apache, or Cloudflare</p>
 					</div>
 					<button class="btn-close" onclick={() => aiConfigModal = false}>✕</button>
 				</div>
@@ -395,7 +395,7 @@ Format your response cleanly with the exact configuration code block (e.g. nginx
 					{#if aiConfigLoading}
 						<div class="loading-box">
 							<div class="radar-spinner"></div>
-							<p>Consulting Supreme Court LLM to construct a hardened <code>{serverType}</code> configuration...</p>
+							<p>Generating hardened <code>{serverType}</code> configuration...</p>
 						</div>
 					{:else if aiConfigText}
 						<pre class="ai-config-view"><code>{aiConfigText}</code></pre>

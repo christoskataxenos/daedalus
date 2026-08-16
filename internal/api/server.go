@@ -468,7 +468,7 @@ func (s *Server) handleAIAuditReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reportChunk := fmt.Sprintf("### Master SEO & Architectural Analysis for %s\n\n- **Score:** %.1f/100 (Grade %s)\n- **Pages Inspected:** %d\n- **Total Defects Identified:** %d\n\n#### Key Optimization Directives:\n1. Ensure canonical headers and mobile viewport meta tags exist on every template.\n2. Fix heading hierarchy and ensure single H1 per route.\n3. Implement missing Open Graph schema for social previews.\n", scan.Domain, scan.Score, scan.Grade, scan.PagesCrawled, len(findings))
+	reportChunk := fmt.Sprintf("### Technical SEO Audit Report for %s\n\n- **Audit Score:** %.1f/100 (Grade %s)\n- **Pages Crawled:** %d\n- **Total Identified Defects:** %d\n\n#### Directives for Remediation:\n1. Verify canonical URLs and mobile viewport meta tags across all crawled routes.\n2. Correct heading structure to ensure a single H1 tag per page.\n3. Implement missing structured data schema and Open Graph tags for search engine discoverability.\n", scan.Domain, scan.Score, scan.Grade, scan.PagesCrawled, len(findings))
 
 	for _, line := range strings.Split(reportChunk, "\n") {
 		fmt.Fprintf(w, "data: %s\n\n", line)

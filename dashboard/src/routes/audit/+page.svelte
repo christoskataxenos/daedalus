@@ -347,7 +347,7 @@
 									<span class="badge {finding.severity}">{finding.severity}</span>
 									<h4 style="font-size: 1.1rem; margin: 0;">{finding.name}</h4>
 								</div>
-								<button class="btn" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick={() => askMentor(finding)}>AI Mentor</button>
+								<button class="btn" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick={() => askMentor(finding)}>Remediation Help</button>
 							</div>
 							<p style="margin-bottom: 0.5rem;">{finding.message}</p>
 							<div style="font-size: 0.9rem; color: var(--text-muted); background: rgba(0,212,170,0.05); padding: 0.5rem; border-left: 3px solid var(--accent-primary); border-radius: 4px; margin-bottom: 0.5rem;">
@@ -367,15 +367,15 @@
 		</div>
 	</div>
 
-	<!-- AI MASTER SEO STUDY MODAL -->
+	<!-- TECHNICAL SEO ANALYSIS MODAL -->
 	{#if showAIModal}
 		<div style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 1.5rem;" onclick={() => showAIModal = false}>
 			<div style="background: #0d1321; border: 1px solid rgba(0, 212, 170, 0.3); border-radius: 12px; width: 100%; max-width: 900px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,0.8);" onclick={(e) => e.stopPropagation()}>
 				<!-- Modal Header -->
 				<div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-between; align-items: center;">
 					<div>
-						<h3 style="margin: 0; font-size: 1.25rem; color: var(--accent-primary);">AI Master SEO Audit & Strategy Study</h3>
-						<span style="font-size: 0.85rem; color: var(--text-muted);">{auditData.domain} • Executive Deep Dive</span>
+						<h3 style="margin: 0; font-size: 1.25rem; color: var(--accent-primary);">Technical SEO Analysis Report</h3>
+						<span style="font-size: 0.85rem; color: var(--text-muted);">{auditData.domain} • Technical Breakdown</span>
 					</div>
 					<div style="display: flex; gap: 0.5rem; align-items: center;">
 						{#if aiReportContent}
