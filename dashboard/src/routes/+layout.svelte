@@ -8,7 +8,7 @@
 	let secOpen = $state(true);
 	let webOpen = $state(true);
 
-	// Slim Sidebar state (Arc browser / Raycast vibe)
+	// Slim Sidebar state
 	let isSlim = $state(false);
 </script>
 
@@ -40,7 +40,7 @@
 				{/if}
 				<a href="/" class="nav-row" class:active={currentPath === '/'}>
 					<span class="nav-icon">
-						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+						<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
 					</span>
 					{#if !isSlim}
 						<span class="nav-label">System Cockpit</span>
@@ -61,7 +61,7 @@
 					<div class="group-items">
 						<a href="/vulnerabilities" class="nav-row" class:active={currentPath.startsWith('/vulnerabilities')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">Vulnerability Matrix</span>
@@ -69,7 +69,7 @@
 						</a>
 						<a href="/web-audit" class="nav-row" class:active={currentPath.startsWith('/web-audit')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">Dynamic DAST Radar</span>
@@ -77,7 +77,7 @@
 						</a>
 						<a href="/controls" class="nav-row" class:active={currentPath.startsWith('/controls')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">ISO 27001 Controls</span>
@@ -85,7 +85,7 @@
 						</a>
 						<a href="/pipeline" class="nav-row" class:active={currentPath.startsWith('/pipeline')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><line x1="1.05" y1="12" x2="7" y2="12"></line><line x1="17.01" y1="12" x2="22.96" y2="12"></line></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><line x1="1.05" y1="12" x2="7" y2="12"></line><line x1="17.01" y1="12" x2="22.96" y2="12"></line></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">CI/CD Automation</span>
@@ -93,7 +93,7 @@
 						</a>
 						<a href="/scans" class="nav-row" class:active={currentPath.startsWith('/scans')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">Audit Logs</span>
@@ -116,7 +116,7 @@
 					<div class="group-items">
 						<a href="/audit" class="nav-row" class:active={currentPath.startsWith('/audit')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">Technical SEO Audit</span>
@@ -124,7 +124,7 @@
 						</a>
 						<a href="/history" class="nav-row" class:active={currentPath.startsWith('/history')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">Crawl History</span>
@@ -132,7 +132,7 @@
 						</a>
 						<a href="/compare" class="nav-row" class:active={currentPath.startsWith('/compare')}>
 							<span class="nav-icon">
-								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"></path><path d="M4 20L21 3"></path><path d="M21 16v5h-5"></path><path d="M15 15l6 6"></path><path d="M4 4l5 5"></path></svg>
+								<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"></path><path d="M4 20L21 3"></path><path d="M21 16v5h-5"></path><path d="M15 15l6 6"></path><path d="M4 4l5 5"></path></svg>
 							</span>
 							{#if !isSlim}
 								<span class="nav-label">Compare Sites</span>
@@ -149,7 +149,7 @@
 				{/if}
 				<a href="/settings" class="nav-row" class:active={currentPath.startsWith('/settings')}>
 					<span class="nav-icon">
-						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+						<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
 					</span>
 					{#if !isSlim}
 						<span class="nav-label">Engine Settings</span>
@@ -181,10 +181,8 @@
 <style>
 	.sidebar-container {
 		width: 250px;
-		background: rgba(13, 17, 23, 0.7);
-		backdrop-filter: blur(28px);
-		-webkit-backdrop-filter: blur(28px);
-		border-right: 1px solid rgba(255, 255, 255, 0.04);
+		background: #0D1117;
+		border-right: 1px solid rgba(255, 255, 255, 0.08);
 		display: flex;
 		flex-direction: column;
 		padding: 1.75rem 1rem;
@@ -236,22 +234,22 @@
 
 	.brand-title {
 		font-size: 0.95rem;
-		font-weight: 500;
-		color: #F8FAFC;
+		font-weight: 550;
+		color: #F1F5F9;
 		letter-spacing: -0.3px;
-		line-height: 1.15;
+		line-height: 1.2;
 	}
 
 	.brand-subtitle {
-		font-size: 0.7rem;
-		color: #64748B;
-		font-weight: 300;
+		font-size: 0.72rem;
+		color: #94A3B8;
+		font-weight: 350;
 	}
 
 	.toggle-slim-btn {
 		background: transparent;
 		border: none;
-		color: #64748B;
+		color: #94A3B8;
 		cursor: pointer;
 		display: flex;
 		align-items: center;
@@ -262,13 +260,13 @@
 	}
 
 	.toggle-slim-btn:hover {
-		color: #F8FAFC;
+		color: #F1F5F9;
 	}
 
 	.sidebar-nav {
 		display: flex;
 		flex-direction: column;
-		gap: 1.25rem;
+		gap: 1.5rem;
 		overflow-y: auto;
 		flex: 1;
 	}
@@ -276,16 +274,16 @@
 	.nav-group {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 3px;
 	}
 
 	.group-header {
-		font-size: 0.68rem;
+		font-size: 0.7rem;
 		font-weight: 500;
-		color: rgba(100, 116, 139, 0.7);
+		color: #64748B;
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
-		padding: 0.4rem 0.75rem;
+		padding: 0.35rem 0.75rem;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -300,24 +298,25 @@
 	}
 
 	.group-toggle:hover {
-		color: #F8FAFC;
+		color: #CBD5E1;
 	}
 
 	.group-items {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 3px;
 	}
 
 	.nav-row {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
-		padding: 0.55rem 0.75rem;
+		gap: 0.85rem;
+		padding: 0.6rem 0.85rem;
 		border-radius: 10px;
-		font-size: 0.84rem;
-		font-weight: 350;
-		color: #64748B;
+		font-size: 0.85rem;
+		font-weight: 400;
+		line-height: 1.5;
+		color: #CBD5E1;
 		transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 		position: relative;
 	}
@@ -328,8 +327,8 @@
 	}
 
 	.nav-row:hover {
-		color: #F8FAFC;
-		background: rgba(255, 255, 255, 0.03);
+		color: #F1F5F9;
+		background: rgba(255, 255, 255, 0.05);
 		transform: translateX(2px);
 	}
 
@@ -338,10 +337,10 @@
 	}
 
 	.nav-row.active {
-		color: #F8FAFC;
-		background: rgba(59, 130, 246, 0.08);
-		box-shadow: 0 0 16px -4px rgba(59, 130, 246, 0.35);
-		font-weight: 450;
+		color: #F1F5F9;
+		background: #1E293B;
+		font-weight: 500;
+		box-shadow: 0 0 16px -4px rgba(59, 130, 246, 0.3);
 	}
 
 	.nav-row.active::before {
@@ -362,17 +361,16 @@
 		justify-content: center;
 		width: 18px;
 		height: 18px;
-		opacity: 0.6;
+		color: #CBD5E1;
 		transition: all 0.2s ease;
 	}
 
 	.nav-row:hover .nav-icon {
 		transform: translateX(1px);
-		opacity: 0.9;
+		color: #F1F5F9;
 	}
 
 	.nav-row.active .nav-icon {
-		opacity: 1;
 		color: #3B82F6;
 	}
 
@@ -382,7 +380,7 @@
 
 	.sidebar-footer {
 		padding-top: 1.25rem;
-		border-top: 1px solid rgba(255, 255, 255, 0.04);
+		border-top: 1px solid rgba(255, 255, 255, 0.08);
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
@@ -407,13 +405,13 @@
 	.engine-name {
 		font-size: 0.75rem;
 		font-weight: 400;
-		color: #64748B;
+		color: #94A3B8;
 	}
 
 	.engine-version {
 		font-family: var(--font-mono);
 		font-size: 0.72rem;
-		color: #475569;
-		font-weight: 300;
+		color: #64748B;
+		font-weight: 350;
 	}
 </style>
