@@ -18,7 +18,23 @@
 		<!-- Brand Identity Header -->
 		<div class="sidebar-header">
 			<div class="brand-glyph">
-				<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+				<svg width="22" height="22" viewBox="0 0 100 100" fill="none">
+					<defs>
+						<linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+							<stop offset="0%" stop-color="#00F2FE" />
+							<stop offset="100%" stop-color="#0EA5E9" />
+						</linearGradient>
+					</defs>
+					<path d="M50 5 L90 28 L90 72 L50 95 L10 72 L10 28 Z" stroke="url(#brandGrad)" stroke-width="5" stroke-linejoin="round" />
+					<path d="M10 40 L30 51 L30 68" stroke="url(#brandGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+					<path d="M90 40 L70 51 L70 68" stroke="url(#brandGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+					<path d="M35 19 L50 11 L65 19 L65 30 L50 21 L35 30 Z" stroke="url(#brandGrad)" stroke-width="4.5" stroke-linejoin="round" />
+					<path d="M50 5 L50 11" stroke="url(#brandGrad)" stroke-width="4.5" stroke-linecap="round" />
+					<path d="M25 80 L50 95 L75 80" stroke="url(#brandGrad)" stroke-width="4.5" stroke-linejoin="round" />
+					<path d="M50 28 L72 68 L28 68 Z" stroke="url(#brandGrad)" stroke-width="5" stroke-linejoin="round" />
+					<path d="M50 42 L50 78" stroke="url(#brandGrad)" stroke-width="4.5" stroke-linecap="round" />
+					<path d="M42 58 L50 46 L58 58" stroke="url(#brandGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+				</svg>
 			</div>
 			{#if !isSlim}
 				<div class="brand-text">
