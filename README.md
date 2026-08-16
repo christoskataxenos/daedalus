@@ -52,33 +52,55 @@ Daedalus is designed around a modular multi-repo architecture. All roadmap initi
 
 ### Prerequisites
 
-* Go: 1.21 or higher
-* Node.js: 18+ & npm (for building the static dashboard)
+* Go 1.21 or higher installed (`go version`)
+* Node.js 18+ and npm installed (`node -v`, `npm -v`)
+* Git installed
 
-### 1. Clone & Build
+---
+
+### Linux and macOS
 
 ```bash
-# Clone the repository
+# 1. Clone the repository
 git clone https://github.com/christoskataxenos/daedalus.git
 cd daedalus
 
-# Build the embedded dashboard
+# 2. Build the embedded SvelteKit dashboard
 cd dashboard
 npm install
 npm run build
 cd ..
 
-# Compile the standalone Daedalus binary
+# 3. Compile the standalone binary
 go build -o daedalus ./cmd/main.go
-```
 
-### 2. Run the Platform
-
-```bash
+# 4. Run the platform
 ./daedalus --port 8090
 ```
 
-Access the unified dashboard at `http://localhost:8090`.
+---
+
+### Windows (PowerShell / Command Prompt)
+
+```powershell
+# 1. Clone the repository
+git clone https://github.com/christoskataxenos/daedalus.git
+cd daedalus
+
+# 2. Build the embedded SvelteKit dashboard
+cd dashboard
+npm install
+npm run build
+cd ..
+
+# 3. Compile the executable
+go build -o daedalus.exe ./cmd/main.go
+
+# 4. Run the platform
+.\daedalus.exe --port 8090
+```
+
+Once running, open your web browser and navigate to `http://localhost:8090`.
 
 ---
 
