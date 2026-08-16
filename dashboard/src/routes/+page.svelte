@@ -125,16 +125,11 @@
 </script>
 
 <!-- Header View -->
-<div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1.5rem;">
-	<div>
-		<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent-cyan); margin-bottom: 0.25rem; letter-spacing: 0.05em; text-transform: uppercase;">
-			Operations Command Center
-		</div>
-		<h1 style="font-size: 2.2rem; font-weight: 700; letter-spacing: -0.03em; margin: 0;">Daedalus Action Cockpit</h1>
+<div style="margin-bottom: 2rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 1.5rem;">
+	<div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent-cyan); margin-bottom: 0.25rem; letter-spacing: 0.05em; text-transform: uppercase;">
+		Operations Command Center
 	</div>
-	<div style="display: flex; gap: 0.75rem; align-items: center;">
-		<span class="status-pill pass">STANDALONE ENGINE (:8000)</span>
-	</div>
+	<h1 style="font-size: 2.2rem; font-weight: 700; letter-spacing: -0.03em; margin: 0;">Daedalus Action Cockpit</h1>
 </div>
 
 <!-- Clear 3-Way Target Separation -->
