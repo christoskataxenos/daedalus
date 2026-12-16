@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -62,6 +63,17 @@ func NewUnifiedServer(baseDir string, dashFS embed.FS) (*Server, error) {
 }
 
 func (s *Server) Start(port string) error {
+	listener, err := net.Listen("tcp", ":"+port)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+
+	// A crawl belongs to this server process. Use one server per database.
+	if _, err := s.seoDB.Exec("UPDATE scans SET status='interrupted', completed_at=CURRENT_TIMESTAMP WHERE status='running'"); err != nil {
+		return err
+	}
+
 	mux := http.NewServeMux()
 
 	// Direct Native Status & Audit Routes
@@ -96,7 +108,7 @@ func (s *Server) Start(port string) error {
 
 	handler := s.corsMiddleware(mux)
 	log.Printf("Daedalus Unified Master Platform running directly on http://localhost:%s\n", port)
-	return http.ListenAndServe(":"+port, handler)
+	return http.Serve(listener, handler)
 }
 
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
