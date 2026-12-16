@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dismiss } from '$lib/interaction';
 	import { onMount } from 'svelte';
 	import { formatDateTime } from '$lib';
 
@@ -224,8 +225,8 @@
 
 	<!-- DETAILED AUDIT INSPECTOR MODAL / DRAWER -->
 	{#if selectedScan}
-		<div class="modal-overlay" onclick={closeDetails}>
-			<div class="modal-card" onclick={(e) => e.stopPropagation()}>
+		<div class="modal-overlay" use:dismiss={closeDetails}>
+			<div class="modal-card">
 				<div class="modal-header">
 					<div>
 						<h2>🔍 Scan Audit Report: #{selectedScan.id} ({selectedScan.tool_name.toUpperCase()})</h2>

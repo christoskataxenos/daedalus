@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dismiss } from '$lib/interaction';
 	import { onMount } from 'svelte';
 	import { formatDate } from '$lib';
 
@@ -362,8 +363,8 @@ Format output as a clean configuration snippet with comments on how to apply.`;
 
 <!-- Hardening Config Drawer -->
 {#if aiConfigModal}
-	<div class="slideover-overlay" onclick={() => aiConfigModal = false}>
-		<div class="slideover-panel" style="max-width: 720px;" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => aiConfigModal = false}>
+		<div class="slideover-panel" style="max-width: 720px;">
 			<div class="drawer-header">
 				<div>
 					<h2 class="drawer-title">Hardened Server Configuration</h2>

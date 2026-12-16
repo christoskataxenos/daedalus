@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { activate, dismiss } from '$lib/interaction';
 	import { page } from '$app/stores';
 	import { formatDateTime } from '$lib';
 
@@ -409,7 +410,7 @@
 			{:else}
 				<div class="issues-list">
 					{#each filteredIssues() as issue}
-						<div class="issue-card sev-{issue.severity}" onclick={() => activeIssue = issue}>
+						<div role="button" tabindex="0" onkeydown={activate} class="issue-card sev-{issue.severity}" onclick={() => activeIssue = issue}>
 							<div class="stripe sev-bg-{issue.severity}"></div>
 							<div class="issue-content">
 								<div class="issue-top">
@@ -445,7 +446,7 @@
 				<div class="page-tree-list">
 					{#each pageStats() as page}
 						<div class="page-tree-node">
-							<div class="page-tree-header" onclick={() => { if (expandedPages.has(page.url)) expandedPages.delete(page.url); else expandedPages.add(page.url); }}>
+							<div role="button" tabindex="0" onkeydown={activate} class="page-tree-header" onclick={() => { if (expandedPages.has(page.url)) expandedPages.delete(page.url); else expandedPages.add(page.url); }}>
 								<div class="page-tree-main">
 									<span class="tree-expander">{expandedPages.has(page.url) ? '▼' : '▶'}</span>
 									<div class="page-url-info">
@@ -467,7 +468,7 @@
 							{#if expandedPages.has(page.url)}
 								<div class="page-tree-children">
 									{#each issuesByPage()[page.url] as issue}
-															<div class="issue-card sev-{issue.severity}" onclick={(e) => { e.stopPropagation(); activeIssue = issue; }}>
+															<div role="button" tabindex="0" onkeydown={activate} class="issue-card sev-{issue.severity}" onclick={(e) => { e.stopPropagation(); activeIssue = issue; }}>
 																<div class="stripe sev-bg-{issue.severity}"></div>
 																<div class="issue-content">
 																	<div class="issue-top">
@@ -506,8 +507,8 @@
 
 <!-- Slide-over Drawer for Issue Details (No inline breaking) -->
 {#if activeIssue}
-	<div class="slideover-overlay" onclick={() => activeIssue = null}>
-		<div class="slideover-panel" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => activeIssue = null}>
+		<div class="slideover-panel">
 			<div class="drawer-header">
 				<div>
 					<div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
@@ -569,8 +570,8 @@
 
 <!-- Strategic AI Report Modal -->
 {#if showAIModal}
-	<div class="slideover-overlay" onclick={() => showAIModal = false}>
-		<div class="slideover-panel" style="max-width: 750px;" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => showAIModal = false}>
+		<div class="slideover-panel" style="max-width: 750px;">
 			<div class="drawer-header">
 				<div>
 					<h2 class="drawer-title">Technical SEO Strategic Master Plan</h2>
@@ -965,6 +966,7 @@
 		margin: 0;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}

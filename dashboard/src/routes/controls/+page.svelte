@@ -86,7 +86,7 @@
 				<p class="subtitle">ISO 27001:2022 Annex A controls tracking</p>
 			</div>
 			<div class="header-actions">
-				<button class="btn btn-primary" on:click={fetchControls}>
+				<button class="btn btn-primary" onclick={fetchControls}>
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 						<path d="M23 4v6h-6"></path>
 						<path d="M1 20v-6h6"></path>
@@ -119,7 +119,7 @@
 				<line x1="12" y1="16" x2="12.01" y2="16"></line>
 			</svg>
 			<span>{error}</span>
-			<button class="btn btn-sm" on:click={fetchControls}>Retry</button>
+			<button class="btn btn-sm" onclick={fetchControls}>Retry</button>
 		</div>
 	{:else}
 		<!-- Filters -->

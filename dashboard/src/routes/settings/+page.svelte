@@ -51,18 +51,18 @@
 			<h2 style="margin-bottom: 1.5rem; font-size: 1.25rem;">AI Provider (Mentor)</h2>
 			
 			<div style="margin-bottom: 1rem;">
-				<label style="display: block; margin-bottom: 0.5rem;">Ollama URL</label>
-				<input type="url" bind:value={ollamaUrl} style="width: 100%;" placeholder="http://localhost:11434" />
+				<label for="setting-ollamaUrl" style="display: block; margin-bottom: 0.5rem;">Ollama URL</label>
+				<input id="setting-ollamaUrl" type="url" bind:value={ollamaUrl} style="width: 100%;" placeholder="http://localhost:11434" />
 			</div>
 			
 			<div style="margin-bottom: 1rem;">
-				<label style="display: block; margin-bottom: 0.5rem;">NVIDIA NGC API Key</label>
-				<input type="password" bind:value={ngcApiKey} style="width: 100%;" placeholder="nvapi-..." />
+				<label for="setting-ngcApiKey" style="display: block; margin-bottom: 0.5rem;">NVIDIA NGC API Key</label>
+				<input id="setting-ngcApiKey" type="password" bind:value={ngcApiKey} style="width: 100%;" placeholder="nvapi-..." />
 			</div>
 			
 			<div style="margin-bottom: 1rem;">
-				<label style="display: block; margin-bottom: 0.5rem;">AI Model</label>
-				<select bind:value={aiModel} style="width: 100%;">
+				<label for="setting-aiModel" style="display: block; margin-bottom: 0.5rem;">AI Model</label>
+				<select id="setting-aiModel" bind:value={aiModel} style="width: 100%;">
 					<option value="meta/llama-3.3-70b-instruct">Llama 3.3 70B (NVIDIA Recommended)</option>
 					<option value="meta/llama-3.1-70b-instruct">Llama 3.1 70B (NVIDIA)</option>
 					<option value="meta/llama-3.1-8b-instruct">Llama 3.1 8B (NVIDIA Fast)</option>
@@ -79,8 +79,8 @@
 			<h2 style="margin-bottom: 1.5rem; font-size: 1.25rem;">Scan Defaults</h2>
 			
 			<div style="margin-bottom: 1rem;">
-				<label style="display: block; margin-bottom: 0.5rem;">Default Max Pages</label>
-				<input type="number" bind:value={maxPages} min="1" max="10000" style="width: 100%;" />
+				<label for="setting-maxPages" style="display: block; margin-bottom: 0.5rem;">Default Max Pages</label>
+				<input id="setting-maxPages" type="number" bind:value={maxPages} min="1" max="10000" style="width: 100%;" />
 			</div>
 			
 			<div style="margin-bottom: 1rem;">

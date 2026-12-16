@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { activate, dismiss } from '$lib/interaction';
 	import { onMount } from 'svelte';
 	import { formatDateTime } from '$lib';
 
@@ -413,7 +414,7 @@
 					<!-- Findings inside this Scan -->
 					<div class="scan-group-findings">
 						{#each group.findings as finding}
-							<div class="finding-card sev-{finding.severity}" onclick={() => activeFinding = finding}>
+							<div role="button" tabindex="0" onkeydown={activate} class="finding-card sev-{finding.severity}" onclick={() => activeFinding = finding}>
 								<div class="stripe sev-bg-{finding.severity}"></div>
 								<div class="finding-content">
 									<div class="finding-top">
@@ -451,7 +452,7 @@
 		<!-- Flat List View -->
 		<div class="findings-list">
 			{#each filteredFindings as finding}
-				<div class="finding-card sev-{finding.severity}" onclick={() => activeFinding = finding}>
+				<div role="button" tabindex="0" onkeydown={activate} class="finding-card sev-{finding.severity}" onclick={() => activeFinding = finding}>
 					<div class="stripe sev-bg-{finding.severity}"></div>
 
 					<div class="finding-content">
@@ -490,8 +491,8 @@
 
 <!-- Slide-over Drawer for Full Finding Details -->
 {#if activeFinding && !showRemediationModal && !showBatchReportModal}
-	<div class="slideover-overlay" onclick={() => activeFinding = null}>
-		<div class="slideover-panel" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => activeFinding = null}>
+		<div class="slideover-panel">
 			<div class="drawer-header">
 				<div>
 					<div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
@@ -539,8 +540,8 @@
 
 <!-- Single Finding Remediation Guide Modal -->
 {#if showRemediationModal && activeFinding}
-	<div class="slideover-overlay" onclick={() => showRemediationModal = false}>
-		<div class="slideover-panel" style="max-width: 680px;" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => showRemediationModal = false}>
+		<div class="slideover-panel" style="max-width: 680px;">
 			<div class="drawer-header">
 				<div>
 					<span class="sev-pill {activeFinding.severity}">{activeFinding.severity.toUpperCase()}</span>
@@ -567,8 +568,8 @@
 
 <!-- Full Test Session Batch AI Report Modal -->
 {#if showBatchReportModal}
-	<div class="slideover-overlay" onclick={() => showBatchReportModal = false}>
-		<div class="slideover-panel" style="max-width: 750px;" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => showBatchReportModal = false}>
+		<div class="slideover-panel" style="max-width: 750px;">
 			<div class="drawer-header">
 				<div>
 					<div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem;">
@@ -1012,6 +1013,7 @@
 		margin: 0;
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { activate, dismiss } from '$lib/interaction';
 	import { formatDateTime } from '$lib';
 
 	// Target Mode Selection
@@ -326,7 +327,7 @@
 							{@const file = finding.file_path || finding.FilePath || finding.File || 'Repository root'}
 							{@const line = finding.line_start || finding.LineStart}
 							{@const engineName = engineResult.scan?.tool_name || engineResult.scan?.ScannerName || engineResult.Scan?.ScannerName || engineResult.Scan?.ToolName || 'Scanner'}
-							<div 
+							<div role="button" tabindex="0" onkeydown={activate} 
 								class="finding-row"
 								onclick={() => activeDetailFinding = { finding, engine: engineName }}
 							>
@@ -363,8 +364,8 @@
 	{@const fLine = f.line_start ?? f.LineStart ?? 1}
 	{@const fMsg = f.message || f.Message || 'No description provided.'}
 	{@const fCode = f.code_snippet || f.CodeSnippet}
-	<div class="slideover-overlay" onclick={() => activeDetailFinding = null}>
-		<div class="slideover-panel" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => activeDetailFinding = null}>
+		<div class="slideover-panel">
 			<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 1.5rem; margin-bottom: 1.75rem;">
 				<div>
 					<span class="status-badge {fSev === 'critical' || fSev === 'high' ? 'fail' : 'warn'}">
@@ -405,8 +406,8 @@
 
 <!-- Filesystem Navigation Modal -->
 {#if showBrowser}
-	<div class="slideover-overlay" onclick={() => showBrowser = false}>
-		<div class="slideover-panel" style="max-width: 620px;" onclick={(e) => e.stopPropagation()}>
+	<div class="slideover-overlay" use:dismiss={() => showBrowser = false}>
+		<div class="slideover-panel" style="max-width: 620px;">
 			<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 1rem; margin-bottom: 1.25rem;">
 				<h3 style="font-size: 1.1rem; font-weight: 450; color: var(--text-bright); margin: 0;">Browse Directory</h3>
 				<button class="btn-secondary-glass" onclick={() => showBrowser = false}>✕</button>
@@ -426,7 +427,7 @@
 					</div>
 				{:else}
 					{#each browserItems as item}
-						<div 
+						<div role="button" tabindex="0" onkeydown={activate} 
 							class="finding-row"
 							style="padding: 0.75rem 1rem;"
 							onclick={() => item.is_dir ? navigateFolder(item.path) : null}
