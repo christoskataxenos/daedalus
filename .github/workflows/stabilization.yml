@@ -1,0 +1,29 @@
+name: Stabilization
+on:
+  push:
+    branches: [phase-1/stabilization]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: dashboard
+      - run: npm run build
+        working-directory: dashboard
+      - run: go test -count=1 ./...
+      - run: go build ./...
+      - run: npm run check --if-present
+        working-directory: dashboard
