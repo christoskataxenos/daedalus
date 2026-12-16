@@ -99,7 +99,8 @@
 				scanResults = data.results || [];
 				
 				let totalFindings = 0;
-				for (const r of scanResults) {
+				if (data.status !== 'completed' || !scanResults.length || scanResults.length !== selectedScanners.length) throw new Error('Incomplete audit');
+			for (const r of scanResults) {
 					const list = r.findings || r.Findings || [];
 					totalFindings += list.length;
 				}
@@ -139,7 +140,10 @@
 					}
 				}
 
-				liveAuditResult = {
+				if (!dastData || seoData?.status !== 'completed') {
+				throw new Error('Live analysis incomplete. Check the scan history.');
+			}
+			liveAuditResult = {
 					seo: seoData,
 					dast: dastData
 				};

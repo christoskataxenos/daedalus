@@ -121,15 +121,7 @@ func (b *BaseScanner) Run(ctx context.Context, projectPath string, outputDir str
 		log.Printf("[%s] Parse error on output (%d bytes): %v", b.name, len(reportData), parseErr)
 	}
 	
-	// Determine status
-	status := "passed"
-	if len(findings) > 0 {
-		status = "failed"
-	} else if cmdErr != nil && len(findings) == 0 {
-		if exitErr, ok := cmdErr.(*exec.ExitError); !ok || exitErr.ExitCode() > 1 {
-			status = "error"
-		}
-	}
+	status := reportStatus(cmdErr, parseErr, ctx.Err(), len(findings))
 
 	// Count severities
 	crit, high, med, low := 0, 0, 0, 0

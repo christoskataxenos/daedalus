@@ -123,18 +123,33 @@ func (db *DB) CreateScan(ctx context.Context, url, domain string) (int, error) {
 	return int(id), err
 }
 
+type scanWriter interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
 func (db *DB) UpdateScan(ctx context.Context, scan *Scan) error {
+	return updateScan(ctx, db, scan)
+}
+
+func updateScan(ctx context.Context, db scanWriter, scan *Scan) error {
 	query := `
 	UPDATE scans 
 	SET status=?, score=?, grade=?, pages_crawled=?, findings_count=?, 
 	    critical_count=?, high_count=?, medium_count=?, low_count=?, info_count=?,
 	    completed_at=?, raw_data=?
 	WHERE id=?`
-	_, err := db.ExecContext(ctx, query,
+	result, err := db.ExecContext(ctx, query,
 		scan.Status, scan.Score, scan.Grade, scan.PagesCrawled, scan.FindingsCount,
 		scan.CriticalCount, scan.HighCount, scan.MediumCount, scan.LowCount, scan.InfoCount,
 		scan.CompletedAt, scan.RawData, scan.ID,
 	)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err == nil && n != 1 {
+		return sql.ErrNoRows
+	}
 	return err
 }
 
@@ -154,7 +169,7 @@ func (db *DB) GetScan(ctx context.Context, id int) (*Scan, error) {
 	return &s, nil
 }
 
-func (db *DB) SaveFindings(ctx context.Context, findings []Finding) error {
+func (db *DB) CompleteScan(ctx context.Context, scan *Scan, findings []Finding) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -174,6 +189,9 @@ func (db *DB) SaveFindings(ctx context.Context, findings []Finding) error {
 		}
 	}
 
+	if err := updateScan(ctx, tx, scan); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

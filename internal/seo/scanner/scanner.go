@@ -41,8 +41,8 @@ func (s *Scanner) executeScan(scanID int, targetURL string, maxPages int, render
 	ctx := context.Background()
 
 	pages, err := crawler.Crawl(targetURL, maxPages, renderJS)
-	if err != nil {
-		log.Println("Crawl failed:", err)
+	if err != nil || len(pages) == 0 {
+		log.Println("No usable crawl:", err)
 		s.updateFailedScan(ctx, scanID)
 		return
 	}
@@ -104,8 +104,10 @@ func (s *Scanner) executeScan(scanID int, targetURL string, maxPages int, render
 		CompletedAt:   &now,
 	}
 
-	s.db.UpdateScan(ctx, scan)
-	s.db.SaveFindings(ctx, allFindings)
+	if err := s.db.CompleteScan(ctx, scan, allFindings); err != nil {
+		log.Println("Cannot commit scan:", err)
+		s.updateFailedScan(ctx, scanID)
+	}
 }
 
 func (s *Scanner) updateFailedScan(ctx context.Context, scanID int) {

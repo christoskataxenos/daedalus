@@ -21,8 +21,7 @@ import (
 	secModels "github.com/christoskataxenos/daedalus/internal/security/models"
 	secScanner "github.com/christoskataxenos/daedalus/internal/security/scanner"
 	"github.com/christoskataxenos/daedalus/internal/security/webaudit"
-	seoAnalyzer "github.com/christoskataxenos/daedalus/internal/seo/analyzer"
-	"github.com/christoskataxenos/daedalus/internal/seo/crawler"
+
 	seoDb "github.com/christoskataxenos/daedalus/internal/seo/db"
 	seoScanner "github.com/christoskataxenos/daedalus/internal/seo/scanner"
 )
@@ -320,20 +319,28 @@ func (s *Server) handleRunScan(w http.ResponseWriter, r *http.Request) {
 	for _, name := range selectedScanners {
 		sc, ok := s.scannerRegistry.Get(name)
 		if !ok {
-			continue
+			http.Error(w, "Unknown scanner", http.StatusBadRequest)
+			return
 		}
-		res, _ := sc.Run(ctx, req.ProjectPath, outputDir)
-		if res != nil {
-			scanID, dbErr := s.secDB.CreateScan(res.Scan)
-			if dbErr == nil {
-				res.Scan.ID = int(scanID)
-				for i := range res.Findings {
-					res.Findings[i].ScanID = int(scanID)
-					s.secDB.CreateFinding(&res.Findings[i])
-				}
+		res, err := sc.Run(ctx, req.ProjectPath, outputDir)
+		if err != nil || res == nil || res.Scan == nil || (res.Scan.Status != "passed" && res.Scan.Status != "failed") {
+			http.Error(w, "Incomplete audit", http.StatusBadGateway)
+			return
+		}
+		scanID, err := s.secDB.CreateScan(res.Scan)
+		if err != nil {
+			http.Error(w, "Cannot store scan", http.StatusInternalServerError)
+			return
+		}
+		res.Scan.ID = int(scanID)
+		for j := range res.Findings {
+			res.Findings[j].ScanID = int(scanID)
+			if _, err := s.secDB.CreateFinding(&res.Findings[j]); err != nil {
+				http.Error(w, "Cannot store findings", http.StatusInternalServerError)
+				return
 			}
-			results = append(results, res)
 		}
+		results = append(results, res)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"status": "completed", "results": results})
@@ -712,125 +719,7 @@ func (s *Server) handleAIAuditReport(w http.ResponseWriter, r *http.Request) {
 
 // Dual Audit Handler
 func (s *Server) handleAudit(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var req struct {
-		ProjectPath string `json:"project_path"`
-		TargetURL   string `json:"target_url"`
-		MaxPages    int    `json:"max_pages"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid body", http.StatusBadRequest)
-		return
-	}
-
-	secScore, secGrade := 100.0, "A+"
-	seoScore, seoGrade := 95.0, "A"
-
-	// Trigger Security Audit
-	if req.ProjectPath != "" {
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
-		defer cancel()
-		outDir := filepath.Join(req.ProjectPath, ".dikastis", "results")
-		for _, tool := range []string{"trivy", "gitleaks", "checkov"} {
-			if sc, ok := s.scannerRegistry.Get(tool); ok {
-				sc.Run(ctx, req.ProjectPath, outDir)
-			}
-		}
-		secScore = 98.0
-		secGrade = "A+"
-	}
-
-	// Trigger SEO Audit
-	if req.TargetURL != "" {
-		if req.MaxPages <= 0 {
-			req.MaxPages = 30
-		}
-		u, _ := urlParse(req.TargetURL)
-		scanID, _ := s.seoDB.CreateScan(r.Context(), req.TargetURL, u.Host)
-		pages, _ := crawler.Crawl(req.TargetURL, req.MaxPages, false)
-		var totalFindings []seoAnalyzer.Finding
-		for _, page := range pages {
-			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeOnPage(page).Findings...)
-			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeTechnical(page).Findings...)
-			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeStructured(page).Findings...)
-			totalFindings = append(totalFindings, seoAnalyzer.AnalyzeLinks(page).Findings...)
-		}
-
-		critical, high, medium, low, info := 0, 0, 0, 0, 0
-		var dbFindings []seoDb.Finding
-		for _, f := range totalFindings {
-			dbFindings = append(dbFindings, seoDb.Finding{
-				ScanID:     scanID,
-				Category:   f.Category,
-				CheckID:    f.CheckID,
-				Severity:   f.Severity,
-				PageURL:    f.PageURL,
-				Element:    f.Element,
-				Message:    f.Message,
-				Suggestion: f.Suggestion,
-			})
-			switch f.Severity {
-			case seoAnalyzer.SeverityCritical:
-				critical++
-			case seoAnalyzer.SeverityHigh:
-				high++
-			case seoAnalyzer.SeverityMedium:
-				medium++
-			case seoAnalyzer.SeverityLow:
-				low++
-			case seoAnalyzer.SeverityInfo:
-				info++
-			}
-		}
-
-		calcScore, grade := seoAnalyzer.CalculateScore(totalFindings, len(pages))
-		seoScore = calcScore
-		seoGrade = grade
-		now := time.Now()
-		s.seoDB.UpdateScan(r.Context(), &seoDb.Scan{
-			ID:            scanID,
-			Status:        "completed",
-			Score:         calcScore,
-			Grade:         grade,
-			PagesCrawled:  len(pages),
-			FindingsCount: len(totalFindings),
-			CriticalCount: critical,
-			HighCount:     high,
-			MediumCount:   medium,
-			LowCount:      low,
-			InfoCount:     info,
-			CompletedAt:   &now,
-		})
-		s.seoDB.SaveFindings(r.Context(), dbFindings)
-	}
-
-	overall := (secScore + seoScore) / 2.0
-	ovGrade := "A"
-	if overall < 80 {
-		ovGrade = "B"
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"overall_score":  overall,
-		"overall_grade":  ovGrade,
-		"security_score": secScore,
-		"security_grade": secGrade,
-		"seo_score":      seoScore,
-		"seo_grade":      seoGrade,
-	})
-}
-
-func urlParse(raw string) (*struct{ Host string }, error) {
-	parts := strings.Split(raw, "://")
-	host := raw
-	if len(parts) > 1 {
-		host = strings.Split(parts[1], "/")[0]
-	}
-	return &struct{ Host string }{Host: host}, nil
+	http.Error(w, "Combined scoring unavailable. Use individual reports.", http.StatusNotImplemented)
 }
 
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
