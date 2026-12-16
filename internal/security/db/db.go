@@ -225,6 +225,10 @@ func (db *DB) seedControls() error {
 
 // Scan operations
 func (db *DB) CreateScan(scan *models.Scan) (int64, error) {
+	return insertScan(db, scan)
+}
+
+func insertScan(db statementWriter, scan *models.Scan) (int64, error) {
 	res, err := db.Exec(`
 		INSERT INTO scans (project_path, scan_type, tool_name, status, findings_count, critical_count, high_count, medium_count, low_count, started_at, raw_output_path)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -318,6 +322,10 @@ func (db *DB) ClearAllScans() error {
 
 // Finding operations
 func (db *DB) CreateFinding(f *models.Finding) (int64, error) {
+	return insertFinding(db, f)
+}
+
+func insertFinding(db statementWriter, f *models.Finding) (int64, error) {
 	res, err := db.Exec(`
 		INSERT INTO findings (scan_id, rule_id, severity, file_path, line_start, line_end, message)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -546,4 +554,41 @@ func (db *DB) GetPipelineRuns(projectID int, limit int) ([]models.PipelineRun, e
 
 func (db *DB) Close() error {
 	return db.DB.Close()
+}
+type statementWriter interface {
+	Exec(string, ...any) (sql.Result, error)
+}
+
+// SaveReport publishes IDs only after the report and all its rows commit.
+func (db *DB) SaveReport(scan *models.Scan, findings []models.Finding) error {
+	if scan.FindingsCount != len(findings) {
+		return fmt.Errorf("inconsistent finding count")
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	id, err := insertScan(tx, scan)
+	if err != nil {
+		return err
+	}
+	for _, finding := range findings {
+		finding.ScanID = int(id)
+		if _, err := insertFinding(tx, &finding); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec("UPDATE scans SET completed_at=? WHERE id=?", scan.CompletedAt, id); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	scan.ID = int(id)
+	for j := range findings {
+		findings[j].ScanID = scan.ID
+	}
+	return nil
 }

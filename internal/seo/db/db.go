@@ -137,7 +137,7 @@ func updateScan(ctx context.Context, db scanWriter, scan *Scan) error {
 	SET status=?, score=?, grade=?, pages_crawled=?, findings_count=?, 
 	    critical_count=?, high_count=?, medium_count=?, low_count=?, info_count=?,
 	    completed_at=?, raw_data=?
-	WHERE id=?`
+	WHERE id=? AND status='running'`
 	result, err := db.ExecContext(ctx, query,
 		scan.Status, scan.Score, scan.Grade, scan.PagesCrawled, scan.FindingsCount,
 		scan.CriticalCount, scan.HighCount, scan.MediumCount, scan.LowCount, scan.InfoCount,
@@ -170,6 +170,14 @@ func (db *DB) GetScan(ctx context.Context, id int) (*Scan, error) {
 }
 
 func (db *DB) CompleteScan(ctx context.Context, scan *Scan, findings []Finding) error {
+	if scan.Status != "completed" || scan.PagesCrawled < 1 || scan.FindingsCount != len(findings) {
+		return fmt.Errorf("inconsistent scan summary")
+	}
+	for _, finding := range findings {
+		if finding.ScanID != scan.ID {
+			return fmt.Errorf("finding belongs to another scan")
+		}
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

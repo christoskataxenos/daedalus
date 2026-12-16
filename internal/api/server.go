@@ -242,7 +242,11 @@ func (s *Server) handleScanDetails(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Scan not found", http.StatusNotFound)
 		return
 	}
-	findings, _ := s.secDB.GetFindingsByScanID(scanID)
+	findings, readErr := s.secDB.GetFindingsByScanID(scanID)
+	if readErr != nil {
+		http.Error(w, "Cannot read findings", http.StatusInternalServerError)
+		return
+	}
 	if findings == nil {
 		findings = []secModels.Finding{}
 	}
@@ -327,18 +331,9 @@ func (s *Server) handleRunScan(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Incomplete audit", http.StatusBadGateway)
 			return
 		}
-		scanID, err := s.secDB.CreateScan(res.Scan)
-		if err != nil {
-			http.Error(w, "Cannot store scan", http.StatusInternalServerError)
+		if err := s.secDB.SaveReport(res.Scan, res.Findings); err != nil {
+			http.Error(w, "Cannot store report", http.StatusInternalServerError)
 			return
-		}
-		res.Scan.ID = int(scanID)
-		for j := range res.Findings {
-			res.Findings[j].ScanID = int(scanID)
-			if _, err := s.secDB.CreateFinding(&res.Findings[j]); err != nil {
-				http.Error(w, "Cannot store findings", http.StatusInternalServerError)
-				return
-			}
 		}
 		results = append(results, res)
 	}
@@ -440,7 +435,11 @@ func (s *Server) handleSEOScanByID(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Scan not found", http.StatusNotFound)
 		return
 	}
-	findings, _ := s.seoDB.GetFindingsByScanID(r.Context(), id)
+	findings, readErr := s.seoDB.GetFindingsByScanID(r.Context(), id)
+	if readErr != nil {
+		http.Error(w, "Cannot read findings", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"scan": scan, "findings": findings})
 }
@@ -544,7 +543,11 @@ func (s *Server) handleAIScanReport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Scan not found", http.StatusNotFound)
 		return
 	}
-	findings, _ := s.secDB.GetFindingsByScanID(req.ScanID)
+	findings, readErr := s.secDB.GetFindingsByScanID(req.ScanID)
+	if readErr != nil {
+		http.Error(w, "Cannot read findings", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -596,7 +599,11 @@ func (s *Server) handleAIAuditReport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Scan not found", http.StatusNotFound)
 		return
 	}
-	findings, _ := s.seoDB.GetFindingsByScanID(r.Context(), req.ScanID)
+	findings, readErr := s.seoDB.GetFindingsByScanID(r.Context(), req.ScanID)
+	if readErr != nil {
+		http.Error(w, "Cannot read findings", http.StatusInternalServerError)
+		return
+	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
